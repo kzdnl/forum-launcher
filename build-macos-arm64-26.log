@@ -1,0 +1,62 @@
+curl: (7) Failed to connect to 127.0.0.1 port 8899 after 0 ms: Couldn't connect to server
+Downloading Forum Launcher 2.0.0…
+######################################################################## 100.0%
+Installing into /Applications…
+Done: Forum Launcher 2.0.0 is installed and is being opened.
+1950
+Forum Launcher is open now. Close it and run the command again.
+Downloading Forum Launcher 2.0.0…
+######################################################################## 100.0%
+Installing into /Applications…
+Done: Forum Launcher 2.0.0 is installed and is being opened.
+2802
+2.0.0 1798669567 shown
+Wed Dec 30 22:26:51 UTC 2026
+Retired
+Wed Dec 30 22:27:52 UTC 2026
+forum-launcher-2026-12-30-222710.ips
+Retired
+{"step":"launcher","kind":"fell","message":"Лаунчер неожиданно закрылся","detail":"Forum Launcher 2.0.0","code":null,"mended":false,"how":"","resource":0,"title":"","game":"","loader":"","loader_version":"","release":"","log":"# macOS has ended the program:\n#  SIGABRT (EXC_CRASH) \n# Problematic frame:\n# C  [HIToolbox+0xbd560]  RunCurrentEventLoopInMode\nTermination: SIGNAL 6 Abort trap: 6\nmacOS 26.7.3\n# C  [libsystem_kernel.dylib+0xc34]  mach_msg2_trap\n# C  [libsystem_kernel.dylib+0x135a4]  mach_msg2_internal\n# C  [libsystem_kernel.dylib+0x99c0]  mach_msg_overwrite\n# C  [libsystem_kernel.dylib+0xfc0]  mach_msg\n# C  [CoreFoundation+0x7e158]  __CFRunLoopServiceMachPort\n# C  [CoreFoundation+0x7ca44]  __CFRunLoopRun\n# C  [CoreFoundation+0x14f508]  _CFRunLoopRunSpecificWithOptions\n# C  [HIToolbox+0xbd560]  RunCurrentEventLoopInMode\n# C  [HIToolbox+0xc08bc]  ReceiveNextEventCommon\n# C  [HIToolbox+0x24a14c]  _BlockUntilNextEventMatchingListInMode\n# C  [AppKit+0x6e53d0]  _DPSBlockUntilNextEventMatchingListInMode\n# C  [AppKit+0x39084]  _DPSNextEvent\n# C  [AppKit+0xbce96c]  -[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:]\n# C  [AppKit+0xbce678]  -[NSApplication(NSEventRouting) nextEventMatchingMask:untilDate:inMode:dequeue:]\n# C  [AppKit+0x2c13c]  -[NSApplication run]\n# C  [forum-launcher+0x279ce0]  \n# C  [forum-launcher+0x4c50bc]  \n# C  [forum-launcher+0x54b060]  \n# C  [forum-launcher+0x208c94]  \n# 
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 252 filtered out; finished in 81.64s
+
+launcher/tools/try-game.sh: line 36:  5380 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game new: started
+
+running 1 test
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 252 filtered out; finished in 55.34s
+
+launcher/tools/try-game.sh: line 36:  7572 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game client: started
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 252 filtered out; finished in 96.92s
+
+launcher/tools/try-game.sh: line 36:  8766 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game old: started
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 252 filtered out; finished in 148.88s
+
+launcher/tools/try-game.sh: line 36: 11384 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game forge: started

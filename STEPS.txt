@@ -1,0 +1,1 @@
+arm64-26 command=success,fall=success,games=success
