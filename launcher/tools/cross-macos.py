@@ -134,7 +134,9 @@ def build(out, processors, tests, debug):
         subprocess.run(["cargo", "build", *common, "--bins", "--features", "custom-protocol", *([] if debug else ["--release"])], cwd=CRATE, env=env, check=True)
         shutil.copy2(target / triple / ("debug" if debug else "release") / "forum-launcher", out / f"forum-launcher-{name}")
         if tests and name == processors[0]:
-            said = subprocess.run(["cargo", "test", *common, "--lib", "--no-run"], cwd=CRATE, env=env, check=True, stderr=subprocess.PIPE, text=True, encoding="utf-8").stderr
+            # The answer is read, so it comes without colours, which GitHub's machines ask for.
+            plain = env | {"CARGO_TERM_COLOR": "never"}
+            said = subprocess.run(["cargo", "test", *common, "--lib", "--no-run"], cwd=CRATE, env=plain, check=True, stderr=subprocess.PIPE, text=True, encoding="utf-8").stderr
             print(said, file=sys.stderr)
             program = re.findall(r"Executable .*\((.+)\)", said)[-1]
             shutil.copy2(CRATE / program, out / "forum-launcher-tests")
