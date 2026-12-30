@@ -858,6 +858,11 @@ impl Installer {
                                 file_path.display(),
                                 src_file.display(),
                                 dst_file.display())))?;
+                        drop(dst_writer);
+
+                        if TRANSLATED.load(Ordering::Relaxed) && file_name == "libglfw.dylib" {
+                            let_icons_be(&dst_file).map_err(|e| Error::new_io_file(e, &dst_file))?;
+                        }
 
                     }
 
@@ -2674,6 +2679,26 @@ fn renew_window_library(libraries: &mut [LoadedLibrary]) {
     }
 }
 
+/// The renewed window library tells of an error when a game asks for the icon of its window, which a
+/// Mac does not have, and versions before 1.19 take any error of it at the start for the end («Cocoa:
+/// Regular windows do not have icons on macOS»). The library they came with said nothing: neither
+/// does this one after that function, `_glfwSetWindowIconCocoa`, returns at once.
+fn let_icons_be(library: &Path) -> io::Result<()> {
+    const AT: usize = 0x170d0;
+    const WHOLE: [u8; 20] = [
+        0x55, 0x48, 0x89, 0xe5,                    // push rbp; mov rbp, rsp
+        0x48, 0x8d, 0x35, 0x8a, 0x60, 0x01, 0x00,  // lea rsi, [the words of the error]
+        0xbf, 0x0c, 0x00, 0x01, 0x00,              // mov edi, GLFW_FEATURE_UNAVAILABLE
+        0x31, 0xc0, 0x5d, 0xe9,                    // xor eax, eax; pop rbp; jmp _glfwInputError
+    ];
+    let mut data = fs::read(library)?;
+    if data.get(AT..AT + WHOLE.len()) == Some(&WHOLE[..]) {
+        data[AT] = 0xc3;  // ret
+        fs::write(library, data)?;
+    }
+    Ok(())
+}
+
 /// Return the default OS name for rules.
 /// Returning none if the OS is not known.
 /// 
@@ -2780,6 +2805,29 @@ mod tests {
         assert_eq!(new.url, "https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-macos.jar");
         assert_eq!((all[0].name.version(), &all[0].path), ("3.3.3", &None));
         assert!(all[1..].iter().all(|lib| lib.path.is_some() && lib.download.is_none()));
+
+    }
+
+    #[test]
+    fn a_window_of_a_mac_goes_without_an_icon() {
+
+        use super::let_icons_be;
+        use std::fs;
+
+        let file = std::env::temp_dir().join(format!("portablemc-glfw-{}.dylib", std::process::id()));
+        let mut library = vec![0x90u8; 0x18000];
+        library[0x170d0..0x170e4].copy_from_slice(b"\x55\x48\x89\xe5\x48\x8d\x35\x8a\x60\x01\x00\xbf\x0c\x00\x01\x00\x31\xc0\x5d\xe9");
+        fs::write(&file, &library).unwrap();
+        let_icons_be(&file).unwrap();
+        library[0x170d0] = 0xc3;
+        assert!(fs::read(&file).unwrap() == library);
+        // Done once is done, and another build of the library is left as it is.
+        let_icons_be(&file).unwrap();
+        assert!(fs::read(&file).unwrap() == library);
+        fs::write(&file, b"another").unwrap();
+        let_icons_be(&file).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"another");
+        fs::remove_file(&file).unwrap();
 
     }
 
