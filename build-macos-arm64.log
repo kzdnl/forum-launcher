@@ -1,0 +1,48 @@
+curl: (7) Failed to connect to 127.0.0.1 port 8899 after 0 ms: Couldn't connect to server
+Downloading Forum Launcher 2.0.0…
+######################################################################## 100.0%
+Installing into /Applications…
+Done: Forum Launcher 2.0.0 is installed and is being opened.
+1775
+Forum Launcher is open now. Close it and run the command again.
+Downloading Forum Launcher 2.0.0…
+######################################################################## 100.0%
+Installing into /Applications…
+Done: Forum Launcher 2.0.0 is installed and is being opened.
+2651
+2.0.0 1798660966 shown
+Retired
+cp: /Users/runner/Library/Application Support/ru.forumminecraft.launcher/faults/last: No such file or directory
+cp: /Users/runner/work/forum-launcher/forum-launcher/internal/app/client/forum-client-1.21.1.jar: No such file or directory
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 252 filtered out; finished in 90.76s
+
+launcher/tools/try-game.sh: line 34:  4363 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game new: started
+
+running 1 test
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 252 filtered out; finished in 51.45s
+
+launcher/tools/try-game.sh: line 34:  6402 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game client: started
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 252 filtered out; finished in 112.71s
+
+launcher/tools/try-game.sh: line 34:  7871 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game old: started

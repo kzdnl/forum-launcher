@@ -1,0 +1,81 @@
+Picked up JAVA_TOOL_OPTIONS: -agentpath:/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/tmp.2yYXyHQk56/soft-gl.dylib
+  <log4j:Event logger="com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService" timestamp="1798661236462" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD']]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="djz" timestamp="1798661241141" level="ERROR" thread="Render thread">
+    <log4j:Message><![CDATA[Failed to verify authentication]]></log4j:Message>
+    <log4j:Throwable><![CDATA[com.mojang.authlib.exceptions.InvalidCredentialsException: Status: 401
+	at com.mojang.authlib.exceptions.MinecraftClientHttpException.toAuthenticationException(MinecraftClientHttpException.java:56)
+	at com.mojang.authlib.yggdrasil.YggdrasilSocialInteractionsService.checkPrivileges(YggdrasilSocialInteractionsService.java:112)
+	at com.mojang.authlib.yggdrasil.YggdrasilSocialInteractionsService.<init>(YggdrasilSocialInteractionsService.java:42)
+	at com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService.createSocialInteractionsService(YggdrasilAuthenticationService.java:151)
+	at djz.a(SourceFile:625)
+	at djz.<init>(SourceFile:409)
+	at net.minecraft.client.main.Main.main(SourceFile:177)
+Caused by: MinecraftClientHttpException[type=HTTP_ERROR, status=401, response=ErrorResponse[path='/privileges', error='null', details=null, errorMessage='null']]
+	at com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:77)
+	at com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:47)
+	at com.mojang.authlib.yggdrasil.YggdrasilSocialInteractionsService.checkPrivileges(YggdrasilSocialInteractionsService.java:104)
+	... 5 more
+]]></log4j:Throwable>
+  </log4j:Event>
+  <log4j:Event logger="djz" timestamp="1798661241207" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Setting user: ForumQA]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="djz" timestamp="1798661241702" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Backend library: LWJGL version 3.2.1 build 12]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="com.mojang.blaze3d.platform.GLX" timestamp="1798661244123" level="ERROR" thread="Render thread">
+    <log4j:Message><![CDATA[GLFW error collected during initialization: GLFW error during init: [0x10008]12986601504]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="acm" timestamp="1798661258650" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Reloading ResourceManager: Default]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="dgb" timestamp="1798661259418" level="INFO" thread="Realms Notification Availability checker #1">
+    <log4j:Message><![CDATA[Could not authorize you against Realms server: javax.ws.rs.BadRequestException: Invalid session]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="dez" timestamp="1798661262434" level="ERROR" thread="Render thread">
+    <log4j:Message><![CDATA[########## GL ERROR ##########]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="dez" timestamp="1798661262451" level="ERROR" thread="Render thread">
+    <log4j:Message><![CDATA[@ Render]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="dez" timestamp="1798661262455" level="ERROR" thread="Render thread">
+    <log4j:Message><![CDATA[65544: Cocoa: Failed to find service port for display]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ddv" timestamp="1798661281456" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[OpenAL initialized.]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="enr" timestamp="1798661281506" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Sound engine started]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ekb" timestamp="1798661282521" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Created: 1024x1024x4 minecraft:textures/atlas/blocks.png-atlas]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ekb" timestamp="1798661282631" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Created: 256x128x4 minecraft:textures/atlas/signs.png-atlas]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ekb" timestamp="1798661282634" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Created: 1024x512x4 minecraft:textures/atlas/banner_patterns.png-atlas]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ekb" timestamp="1798661282653" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Created: 1024x512x4 minecraft:textures/atlas/shield_patterns.png-atlas]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ekb" timestamp="1798661282657" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Created: 256x256x4 minecraft:textures/atlas/chest.png-atlas]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ekb" timestamp="1798661282661" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Created: 512x256x4 minecraft:textures/atlas/beds.png-atlas]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ekb" timestamp="1798661282666" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Created: 512x256x4 minecraft:textures/atlas/shulker_boxes.png-atlas]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ekb" timestamp="1798661285522" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Created: 256x256x0 minecraft:textures/atlas/particles.png-atlas]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ekb" timestamp="1798661285534" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Created: 256x256x0 minecraft:textures/atlas/paintings.png-atlas]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="ekb" timestamp="1798661285542" level="INFO" thread="Render thread">
+    <log4j:Message><![CDATA[Created: 256x128x0 minecraft:textures/atlas/mob_effects.png-atlas]]></log4j:Message>
+  </log4j:Event>
