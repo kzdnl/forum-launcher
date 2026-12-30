@@ -1,0 +1,640 @@
+# Builds the launcher packages of macOS and Linux on GitHub's machines and tries them there:
+# the tests, the installation, the first window, the update and real games. Windows and Android
+# are built where the release is prepared; Windows is here to try the installer on a clean system.
+# Start it from Actions → Launcher packages → Run workflow, or push a tag
+# named launcher-build-<anything>. Nothing reaches players from here: the
+# last job puts the packages, logs, pictures and results on the
+# launcher-packages branch, and the release is published from there by hand.
+#
+# It runs in the open repository of the launcher (launcher/tools/open-copy.sh), where GitHub's
+# machines cost nothing. It is still started for a release and not for every change, and the
+# launcher of macOS is compiled on Linux: a Mac only packs, signs and tries it. A step that fails does not stop the
+# ones after it, and one run tells everything; the job still ends as failed.
+#
+# The run pages need a GitHub login. The jobs
+# report their start and result to the forum's /healthz with a
+# plain GET: run, job, step outcomes and the last log lines, nothing secret.
+# The requests land in the forum's nginx log ("ci=launcher"), which shows
+# whether jobs start at all and where a build stops.
+name: Launcher packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - launcher-build-*
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: 1.100.1
+  TAURI_CLI_VERSION: 2.13.0
+  ZIG_VERSION: 0.17.1
+  CARGO_TERM_COLOR: always
+  REPORT_URL: https://forum-minecraft.ru/healthz?ci=launcher
+
+jobs:
+  windows:
+    name: Windows x64 zip
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      LOG: build-windows.log
+    steps:
+      - name: Report the start
+        run: |
+          try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -UserAgent forum-launcher-ci -Uri "$($env:REPORT_URL)&run=$($env:GITHUB_RUN_ID).$($env:GITHUB_RUN_ATTEMPT)&job=windows&stage=start&sha=$($env:GITHUB_SHA)" | Out-Null } catch { "report failed: $_" }
+
+      # The runner's Git would turn LF into CRLF: keep the files as committed,
+      # like the earlier zips.
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        id: rust
+        run: |
+          rustup toolchain install $env:RUST_VERSION --profile minimal 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $env:LOG -Append
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup default $env:RUST_VERSION 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $env:LOG -Append
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Test the launcher
+        id: test
+        run: |
+          cargo test --manifest-path launcher/src-tauri/Cargo.toml --locked --lib 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $env:LOG -Append
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Build the launcher
+        id: build
+        run: |
+          cargo build --manifest-path launcher/src-tauri/Cargo.toml --release --locked --features custom-protocol 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $env:LOG -Append
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Pack the zip
+        id: pack
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Same layout as the earlier releases: one Forum-Launcher folder with the
+          # program, its README and the licence files, so players' shortcuts keep working.
+          $files = @{
+            'Forum-Launcher/Forum Launcher.exe' = (Resolve-Path launcher/src-tauri/target/release/forum-launcher.exe).Path
+            'Forum-Launcher/LICENSE' = (Resolve-Path launcher/LICENSE).Path
+            'Forum-Launcher/NOTICE' = (Resolve-Path launcher/NOTICE).Path
+            'Forum-Launcher/README.md' = (Resolve-Path launcher/README.md).Path
+          }
+          $licenses = (Resolve-Path launcher/licenses).Path
+          Get-ChildItem $licenses -File -Recurse | ForEach-Object {
+            $files['Forum-Launcher/licenses/' + $_.FullName.Substring($licenses.Length + 1).Replace('\', '/')] = $_.FullName
+          }
+          $out = Join-Path $PWD 'out'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $zip = Join-Path $out 'Forum-Launcher-Windows-x64.zip'
+          Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
+          try {
+            foreach ($name in $files.Keys | Sort-Object) {
+              # Entry names are written with '/', so every unzip tool sees the licenses folder.
+              [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $files[$name], $name, 'Optimal')
+            }
+          } finally {
+            $archive.Dispose()
+          }
+          # The installer is the same program: it installs itself when «setup» is in its name.
+          $setup = Join-Path $out 'Forum-Launcher-Setup.exe'
+          Copy-Item launcher/src-tauri/target/release/forum-launcher.exe $setup
+          foreach ($file in $zip, $setup) {
+            $sum = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "- $(Split-Path $file -Leaf): $sum"
+          }
+
+      - name: Install with the installer
+        id: install
+        run: |
+          $version = (Get-Content launcher/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          try {
+            & launcher/tools/try-setup.ps1 -Setup out/Forum-Launcher-Setup.exe -Version $version -Shots shots 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $env:LOG -Append
+          } catch {
+            "$_" | Tee-Object -FilePath $env:LOG -Append
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        with:
+          name: package-windows
+          path: |
+            out/Forum-Launcher-Windows-x64.zip
+            out/Forum-Launcher-Setup.exe
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: log-windows
+          path: |
+            build-windows.log
+            shots
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Report the result
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+          STEPS: rust=${{ steps.rust.outcome }},test=${{ steps.test.outcome }},build=${{ steps.build.outcome }},pack=${{ steps.pack.outcome }},install=${{ steps.install.outcome }}
+        run: |
+          $tail = ''
+          if (Test-Path $env:LOG) { $tail = ((Get-Content $env:LOG -Tail 12) | ForEach-Object { if ($_.Length -gt 160) { $_.Substring(0, 160) } else { $_ } }) -join ' | ' }
+          if ($tail.Length -gt 900) { $tail = $tail.Substring($tail.Length - 900) }
+          $query = 'result=' + [uri]::EscapeDataString($env:RESULT) + '&steps=' + [uri]::EscapeDataString($env:STEPS) + '&tail=' + [uri]::EscapeDataString($tail)
+          try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -UserAgent forum-launcher-ci -Uri "$($env:REPORT_URL)&run=$($env:GITHUB_RUN_ID).$($env:GITHUB_RUN_ATTEMPT)&job=windows&stage=end&$query" | Out-Null } catch { "report failed: $_" }
+
+  macos-parts:
+    name: Compile for macOS
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    defaults:
+      run:
+        shell: bash
+    env:
+      LOG: build-macos-parts.log
+    steps:
+      - name: Report the start
+        run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-parts&stage=start&sha=$GITHUB_SHA" || true
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust and zig
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
+          rustup default "$RUST_VERSION"
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install --quiet --no-deps "ziglang==$ZIG_VERSION"
+
+      # The tests remember where the sources lay, so they are compiled in the folder that the
+      # checkout has on a Mac.
+      - name: Compile
+        run: |
+          set -o pipefail
+          name=${GITHUB_REPOSITORY#*/}
+          mac=/Users/runner/work/$name/$name
+          sudo mkdir -p "$mac"
+          sudo mount --bind "$PWD" "$mac"
+          (cd "$mac" && "$RUNNER_TEMP/zig/bin/python" launcher/tools/cross-macos.py parts --tests) 2>&1 | tee "$LOG"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-parts
+          path: parts
+          if-no-files-found: error
+          retention-days: 5
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: log-macos-parts
+          path: build-macos-parts.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Sum up
+        if: always()
+        run: |
+          tail=$(tail -n 12 "$LOG" 2>/dev/null | tr -d '\r' | cut -c1-160 | paste -sd'|' - | tail -c 900)
+          query=$(jq -rn --arg r "${{ job.status }}" --arg t "$tail" '"result=\($r|@uri)&tail=\($t|@uri)"')
+          curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-parts&stage=end&$query" || true
+
+  macos:
+    name: macOS universal image
+    needs: macos-parts
+    runs-on: macos-latest
+    timeout-minutes: 70
+    defaults:
+      run:
+        shell: bash
+    env:
+      LOG: build-macos.log
+      FORUM_TESTS: ${{ github.workspace }}/parts/forum-launcher-tests
+    steps:
+      - name: Report the start
+        run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos&stage=start&sha=$GITHUB_SHA" || true
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-parts
+          path: parts
+
+      - name: Install Tauri CLI
+        id: tools
+        run: |
+          chmod +x parts/*
+          npm install --prefix "$RUNNER_TEMP/tauri" --no-audit --no-fund "@tauri-apps/cli@$TAURI_CLI_VERSION"
+          echo "$RUNNER_TEMP/tauri/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Test the launcher
+        id: test
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          (cd launcher/src-tauri && "$FORUM_TESTS") 2>&1 | tee -a "$LOG"
+
+      - name: Build the image
+        id: build
+        run: |
+          set -o pipefail
+          python3 launcher/tools/build-macos.py out --built parts 2>&1 | tee -a "$LOG"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-macos
+          path: out/Forum-Launcher-macOS.dmg
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      # As a player does it: the app goes from the image to Applications and opens. The second start
+      # is the half for Intel, and it has to hand over to the window that is open already.
+      - name: Install and open the launcher
+        id: open
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          mkdir -p shots volume
+          hdiutil attach -nobrowse -readonly -mountpoint volume out/Forum-Launcher-macOS.dmg
+          ditto "volume/Forum Launcher.app" "/Applications/Forum Launcher.app"
+          hdiutil detach volume
+          program="/Applications/Forum Launcher.app/Contents/MacOS/forum-launcher"
+          codesign --verify --deep --strict "/Applications/Forum Launcher.app"
+          open "/Applications/Forum Launcher.app"
+          sleep 45
+          screencapture -x shots/macos-launcher.png || true
+          first=$(pgrep -f "$program")
+          echo "the launcher is open: $first"
+          arch -x86_64 "$program" forumcraft://settings &
+          second=$!
+          sleep 15
+          if kill -0 "$second" 2>/dev/null; then echo "a second launcher stayed open"; exit 1; fi
+          test "$(pgrep -f "$program")" = "$first"
+          kill "$first"
+          sleep 3
+          arch -x86_64 "$program" &
+          second=$!
+          sleep 40
+          screencapture -x shots/macos-launcher-intel.png || true
+          kill -0 "$second"
+          kill "$second"
+          ls "$HOME/Library/Application Support/ru.forumminecraft.launcher"
+          if ls "$HOME"/Library/Logs/DiagnosticReports/forum-launcher* 2>/dev/null; then
+            cat "$HOME"/Library/Logs/DiagnosticReports/forum-launcher* | head -c 60000 > shots/macos-crash.txt
+            exit 1
+          fi
+
+      # The command of the launcher's page, with a small site of this machine in the place of the
+      # forum: over nothing, over an open launcher (it refuses) and over a former version.
+      - name: Install with the command
+        id: command
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          home="/Applications/Forum Launcher.app" site=http://127.0.0.1:8899
+          rm -rf "$home"
+          mkdir -p site/launcher/download
+          cp out/Forum-Launcher-macOS.dmg site/launcher/download/
+          sum=$(shasum -a 256 out/Forum-Launcher-macOS.dmg | cut -d' ' -f1)
+          version=$(python3 -c 'import json; print(json.load(open("launcher/src-tauri/tauri.conf.json"))["version"])')
+          sed -e "s|@BASE@|$site|g" -e "s|@FILE@|Forum-Launcher-macOS.dmg|g" -e "s|@SHA256@|$sum|g" -e "s|@VERSION@|$version|g" \
+            internal/app/launcher-mac.sh > site/launcher/mac
+          python3 -m http.server 8899 --bind 127.0.0.1 --directory site 2>/dev/null &
+          server=$!
+          trap 'kill $server' EXIT
+          sleep 2
+          curl -fsSL $site/launcher/mac | bash
+          sleep 40
+          screencapture -x shots/macos-command.png || true
+          pgrep -x forum-launcher
+          if xattr -r "$home" | grep quarantine; then echo "macOS would stop this launcher"; exit 1; fi
+          if curl -fsSL $site/launcher/mac | bash; then echo "an open launcher was replaced"; exit 1; fi
+          pkill -x forum-launcher
+          sleep 5
+          touch "$home/former"
+          curl -fsSL $site/launcher/mac | bash
+          sleep 20
+          pgrep -x forum-launcher
+          test ! -e "$home/former"
+          pkill -x forum-launcher
+
+      - name: Update from the image
+        id: update
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          export FORUM_IMAGE="$PWD/out/Forum-Launcher-macOS.dmg"
+          (cd launcher/src-tauri && "$FORUM_TESTS" --ignored --exact update::tests::an_image_takes_the_place_of_the_program) 2>&1 | tee -a "$LOG"
+
+      - name: Play real games
+        id: games
+        timeout-minutes: 30
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bash launcher/tools/try-game.sh shots/macos 2>&1 | tee -a "$LOG"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: log-macos
+          path: |
+            build-macos.log
+            shots
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Sum up
+        id: sum
+        if: always()
+        env:
+          STEPS: tools=${{ steps.tools.outcome }},test=${{ steps.test.outcome }},build=${{ steps.build.outcome }},open=${{ steps.open.outcome }},command=${{ steps.command.outcome }},update=${{ steps.update.outcome }},games=${{ steps.games.outcome }}
+        run: |
+          tail=$(tail -n 12 "$LOG" 2>/dev/null | tr -d '\r' | cut -c1-160 | paste -sd'|' - | tail -c 900)
+          query=$(jq -rn --arg r "${{ job.status }}" --arg s "$STEPS" --arg t "$tail" '"result=\($r|@uri)&steps=\($s|@uri)&tail=\($t|@uri)"')
+          curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos&stage=end&$query" || true
+          echo "steps=$STEPS" >> "$GITHUB_OUTPUT"
+          case "$STEPS" in *failure*|*cancelled*|*skipped*) exit 1 ;; esac
+    outputs:
+      steps: ${{ steps.sum.outputs.steps }}
+
+  linux:
+    name: Linux deb
+    runs-on: ubuntu-latest
+    # Built on Ubuntu 22.04 (glibc 2.35), the package runs on Ubuntu 22.04+ and Debian 12+.
+    container: ubuntu:22.04
+    timeout-minutes: 110
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The log stays in the runner's temp folder until the end: checkout empties the workspace.
+      - name: Install build packages
+        id: packages
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          set -o pipefail
+          {
+            apt-get update -q
+            apt-get install -y -q --no-install-recommends build-essential pkg-config curl ca-certificates git jq \
+              libwebkit2gtk-4.1-dev libdbus-1-dev xvfb xauth imagemagick dbus libgl1-mesa-dri libgl1 libopenal1 xdg-utils
+          } 2>&1 | tee -a "$RUNNER_TEMP/build-linux.log"
+
+      - name: Report the start
+        run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=linux&stage=start&sha=$GITHUB_SHA" || true
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        id: rust
+        run: |
+          set -o pipefail
+          base=https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu
+          cd "$RUNNER_TEMP"
+          curl -sSfLo rustup-init "$base/rustup-init"
+          curl -sSfLo rustup-init.sha256 "$base/rustup-init.sha256"
+          echo "$(cut -d' ' -f1 rustup-init.sha256)  rustup-init" | sha256sum -c - 2>&1 | tee -a build-linux.log
+          chmod +x rustup-init
+          ./rustup-init -y -q --profile minimal --default-toolchain "$RUST_VERSION" --no-modify-path 2>&1 | tee -a build-linux.log
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Install Tauri CLI
+        id: cli
+        run: |
+          set -o pipefail
+          cargo install tauri-cli --version "$TAURI_CLI_VERSION" --locked 2>&1 | tee -a "$RUNNER_TEMP/build-linux.log"
+
+      - name: Test the launcher
+        id: test
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          cargo test --manifest-path launcher/src-tauri/Cargo.toml --locked --lib 2>&1 | tee -a "$RUNNER_TEMP/build-linux.log"
+
+      - name: Build the .deb
+        id: build
+        working-directory: launcher
+        run: |
+          set -o pipefail
+          cargo tauri build --bundles deb 2>&1 | tee -a "$RUNNER_TEMP/build-linux.log"
+
+      - name: Name the package
+        id: pack
+        run: |
+          shopt -s nullglob
+          debs=(launcher/src-tauri/target/release/bundle/deb/*.deb)
+          if [ "${#debs[@]}" -ne 1 ]; then
+            echo "Expected one .deb, found ${#debs[@]}" | tee -a "$RUNNER_TEMP/build-linux.log"
+            exit 1
+          fi
+          mkdir -p out
+          cp "${debs[0]}" out/forum-launcher-amd64.deb
+          dpkg-deb --info out/forum-launcher-amd64.deb | tee -a "$RUNNER_TEMP/build-linux.log"
+          echo "- forum-launcher-amd64.deb: $(sha256sum out/forum-launcher-amd64.deb | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-linux
+          path: out/forum-launcher-amd64.deb
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Play real games
+        id: games
+        timeout-minutes: 30
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xvfb-run -a -s '-screen 0 1280x800x24' bash launcher/tools/try-game.sh shots/linux 2>&1 | tee -a "$RUNNER_TEMP/build-linux.log"
+
+      - name: Move the log into the workspace
+        if: always()
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE"
+          if [ -f "$RUNNER_TEMP/build-linux.log" ]; then cp "$RUNNER_TEMP/build-linux.log" "$GITHUB_WORKSPACE/build-linux.log"; fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: log-linux
+          path: |
+            build-linux.log
+            shots
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Sum up
+        id: sum
+        if: always()
+        env:
+          STEPS: packages=${{ steps.packages.outcome }},rust=${{ steps.rust.outcome }},cli=${{ steps.cli.outcome }},test=${{ steps.test.outcome }},build=${{ steps.build.outcome }},pack=${{ steps.pack.outcome }},games=${{ steps.games.outcome }}
+        run: |
+          tail=$(tail -n 12 "$RUNNER_TEMP/build-linux.log" 2>/dev/null | tr -d '\r' | cut -c1-160 | paste -sd'|' - | tail -c 900)
+          query=$(jq -rn --arg r "${{ job.status }}" --arg s "$STEPS" --arg t "$tail" '"result=\($r|@uri)&steps=\($s|@uri)&tail=\($t|@uri)"')
+          curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=linux&stage=end&$query" || true
+          echo "steps=$STEPS" >> "$GITHUB_OUTPUT"
+          case "$STEPS" in *failure*|*cancelled*|*skipped*) exit 1 ;; esac
+    outputs:
+      steps: ${{ steps.sum.outputs.steps }}
+
+  # The oldest and the newest system the package is meant for, with nothing of ours in them: the
+  # package itself brings all that it needs, and the window opens.
+  linux-open:
+    name: Open it on ${{ matrix.system }}
+    needs: linux
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["debian:12", "ubuntu:26.04"]
+    container: ${{ matrix.system }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-linux
+
+      - name: Install and open the launcher
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          set -eo pipefail
+          name=linux-${SYSTEM/:/-}
+          mkdir -p shots
+          exec > >(tee "shots/$name.log") 2>&1
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends ./forum-launcher-amd64.deb
+          command -v forum-launcher
+          grep -q 'x-scheme-handler/forumcraft' /usr/share/applications/*.desktop
+          apt-get install -y -q --no-install-recommends xvfb xauth imagemagick dbus
+          cat > look.sh <<'LOOK'
+          forum-launcher & first=$!
+          sleep 40
+          import -window root "$1"
+          kill -0 "$first" || exit 1
+          timeout 20 forum-launcher forumcraft://settings || { echo "a second launcher stayed open"; exit 1; }
+          kill "$first"
+          LOOK
+          xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- bash look.sh "shots/$name.png"
+          ls ~/.local/share/ru.forumminecraft.launcher
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: log-open-${{ strategy.job-index }}
+          path: shots
+          if-no-files-found: warn
+          retention-days: 30
+
+  deliver:
+    name: Put the packages on the launcher-packages branch
+    needs: [windows, macos-parts, macos, linux, linux-open]
+    # Runs after failed, timed-out or cancelled builds too, so the branch always
+    # shows each result and its log.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: launcher-packages-branch
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Report the start
+        env:
+          RESULTS: windows=${{ needs.windows.result }},macos-parts=${{ needs.macos-parts.result }},macos=${{ needs.macos.result }},linux=${{ needs.linux.result }},open=${{ needs.linux-open.result }}
+        run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=deliver&stage=start&results=$RESULTS" || true
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          path: downloaded
+
+      - name: Push packages, logs and results
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          PARTS_RESULT: ${{ needs.macos-parts.result }}
+          MACOS_RESULT: ${{ needs.macos.result }} ${{ needs.macos.outputs.steps }}
+          LINUX_RESULT: ${{ needs.linux.result }} ${{ needs.linux.outputs.steps }}
+          OPEN_RESULT: ${{ needs.linux-open.result }}
+        run: |
+          mkdir -p downloaded branch
+          packages=(Forum-Launcher-Windows-x64.zip Forum-Launcher-Setup.exe Forum-Launcher-macOS.dmg forum-launcher-amd64.deb)
+          for name in "${packages[@]}" build-windows.log build-macos-parts.log build-macos.log build-linux.log; do
+            found=$(find downloaded -type f -name "$name" -print -quit)
+            if [ -n "$found" ]; then cp "$found" "branch/$name"; fi
+          done
+          # What the screens showed, and the logs of the games.
+          for shots in downloaded/log-*; do
+            if [ -d "$shots/shots" ]; then cp -r "$shots/shots" branch/; elif [ -d "$shots" ]; then mkdir -p branch/shots && cp -r "$shots"/. branch/shots/; fi
+          done
+          cd branch
+          {
+            echo "source $GITHUB_SHA"
+            echo "ref $GITHUB_REF"
+            echo "run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "windows $WINDOWS_RESULT"
+            echo "macos-parts $PARTS_RESULT"
+            echo "macos $MACOS_RESULT"
+            echo "linux $LINUX_RESULT"
+            echo "linux-open $OPEN_RESULT"
+          } > BUILD.txt
+          present=()
+          for name in "${packages[@]}"; do
+            if [ -s "$name" ]; then present+=("$name"); fi
+          done
+          if [ "${#present[@]}" -gt 0 ]; then sha256sum "${present[@]}" > SHA256SUMS; fi
+          ls -la
+          git init -q -b launcher-packages
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Launcher packages from $GITHUB_SHA"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/launcher-packages
+          { echo '```'; cat BUILD.txt; if [ -f SHA256SUMS ]; then cat SHA256SUMS; fi; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report the result
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+          PUSH: ${{ steps.push.outcome }}
+        run: |
+          sums=$(cat branch/SHA256SUMS 2>/dev/null | paste -sd'|' -)
+          query=$(jq -rn --arg r "$RESULT" --arg p "$PUSH" --arg s "$sums" '"result=\($r|@uri)&push=\($p|@uri)&sums=\($s|@uri)"')
+          curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=deliver&stage=end&$query" || true

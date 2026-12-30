@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Voice chat: the WebView asks for the microphone when a call starts. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- Downloads continue in the background with a progress notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- A game left for another app goes on under a notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The launcher hands its own update to the system installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- «Игроки рядом»: launchers in one Wi-Fi network hear each other's broadcasts. From
+         Android 17 the local network, the game's LAN worlds with it, is closed without leave. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Those without a common network find each other over Bluetooth. Before Android 12 that
+         took the location permission; the launcher asks for it nowhere else. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
+    <!-- AndroidTV support -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
+    <!-- The players that the island of the game opens, and those it names while they play. -->
+    <queries>
+        <package android:name="ru.yandex.music" />
+        <package android:name="com.uma.musicvk" />
+        <package android:name="com.zvooq.openplay" />
+        <package android:name="com.spotify.music" />
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.soundcloud.android" />
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    <!-- The bundled Android HotSpot runtimes require untagged native heap pointers. -->
+    <application
+        android:allowBackup="false"
+        android:allowNativeHeapPointerTagging="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.forum_launcher"
+        android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <!-- Neither activity survives being made again: the page would drop its call and world,
+             the game would start a second Java. So a gamepad, an unfolded screen, a new wallpaper
+             or the dark theme at sunset must not do that. -->
+        <activity
+            android:configChanges="allKnown"
+            android:launchMode="singleTask"
+            android:label="@string/main_activity_title"
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- AndroidTV support -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <!-- ChromeOS ARC++ uses a different action for deep links -->
+                <action android:name="org.chromium.arc.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="forumcraft" />
+            </intent-filter>
+            <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
+        </activity>
+
+        <!-- Minecraft owns the GPU surface. The touch controls only need a software canvas. The game
+             has a card of its own among the recent apps: over the launcher it would be closed by a
+             tap on the launcher's icon or on a link to it. -->
+        <activity android:name=".GameActivity" android:exported="false" android:hardwareAccelerated="false"
+            android:process=":minecraft" android:screenOrientation="sensorLandscape"
+            android:launchMode="singleTask" android:taskAffinity="ru.forumminecraft.launcher.game"
+            android:configChanges="allKnown" android:label="@string/game_title"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+        <service android:name=".GameLink" android:exported="false" android:process=":minecraft"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="A game the player has left for another app keeps its server connection and the world its friends play in" />
+        </service>
+        <service android:name=".JavaProcessorService" android:exported="false" android:process=":forge" />
+        <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <!-- The access that Android asks for to tell the game what plays (GameMusic.kt). It wants no kind of
+             notification, and the player sees that in the settings from Android 12. -->
+        <service android:name=".MusicAccess" android:exported="false" android:process=":minecraft"
+            android:label="@string/music_access" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data android:name="android.service.notification.default_filter_types" android:value="" />
+            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="conversations|alerting|ongoing|silent" />
+        </service>
+        <service android:name=".LauncherLink" android:exported="false" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
+        </provider>
+    </application>
+</manifest>

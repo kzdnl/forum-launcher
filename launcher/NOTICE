@@ -1,0 +1,51 @@
+Forum Launcher for forum-minecraft.ru
+Includes path validation and Bedrock connection logic adapted from Millida Launcher,
+Copyright (C) 2024–2026 Millida. Source revision 707f62c149e1cc4faf9b06116630a4f588ecfdfc.
+Distributed under GPL-3.0-only. See LICENSE. The independent Forum Launcher
+uses its own interface, account service, catalog and distribution.
+Minecraft is a trademark of Mojang Synergies AB. This product is independent of Mojang and Microsoft.
+
+The grass-block instance icon in ui/art/library.svg is from Prism Launcher,
+CC BY-SA 4.0, used unmodified. Artist credits are embedded in the SVG.
+https://github.com/PrismLauncher/PrismLauncher/blob/develop/launcher/resources/multimc/scalable/instances/grass.svg
+https://creativecommons.org/licenses/by-sa/4.0/
+The default guest wears the original Minetest Game player skin. The book and crystal
+are unmodified inventory textures from the same project, revision 9e895af6.
+Artist credits and CC BY-SA 3.0 terms are in licenses/Minetest-Game-*.txt.
+https://github.com/luanti-org/minetest_game/tree/9e895af6e9feb98332fa1a778001442f5669bc20/mods
+The lobby background is the Minecraft “Lush caves” gameplay screenshot by Xbox México,
+CC BY 3.0, transcoded to WebP and framed in the interface.
+https://commons.wikimedia.org/wiki/File:Minecraft_-_Lush_caves.jpg
+https://creativecommons.org/licenses/by/3.0/
+The pixel font Forum Pixel (ui/fonts/forum-pixel.ttf) is drawn for this launcher and
+built by tools/pixelfont; it is part of Forum Launcher and shares its license.
+Interface icons in ui/pixel.js are from Lucide 0.555.0 (ISC); the microphone, headset,
+phone, speaker and hat icons are drawn in the same style. Notice: licenses/Lucide.txt.
+The server fallback icon is from the forum's monitoring interface.
+The bundled 3D skin renderer uses skinview3d, skinview-utils and three.js.
+Their licenses are in licenses/. Manrope is licensed under the SIL OFL in ui/fonts/.
+Films are read and written with mediabunny 1.66.8, unmodified, MPL-2.0:
+https://github.com/Vanilagy/mediabunny, licenses/mediabunny.txt.
+The noise behind a voice is taken out with nnnoiseless 0.5.1, a translation of Xiph's RNNoise,
+unmodified, BSD-3-Clause: https://github.com/jneem/nnnoiseless, licenses/nnnoiseless.txt.
+The picture scale of the Forum Client mod keeps its edges the way FidelityFX Super Resolution 1.0
+does it. Copyright (c) 2021 Advanced Micro Devices, Inc., MIT:
+https://github.com/GPUOpen-Effects/FidelityFX-FSR, licenses/FidelityFX-FSR1.txt.
+
+The reading of the loaders' errors (src-tauri/src/findings.rs) and the order of repairs
+(src-tauri/src/remedy.rs) are taken from Millida Launcher and changed, GPL-3.0,
+https://github.com/millida/launcher, tree f50416e6403844c3570b358972b780d1ba3e8a26.
+The lines of a log that tell of an OptiFine that does not fit (src-tauri/src/crash.rs) are
+from HMCL's CrashReportAnalyzer, GPL-3.0, https://github.com/HMCL-dev/HMCL,
+tree fddc1324c4f91e07fa9237719866c0416a9f33d9.
+
+On a computer whose video driver cannot open the game the launcher downloads Mesa Loader for
+Windows 26.2.6 (org.glavo:mesa-loader-windows, Apache-2.0) with Mesa (MIT) inside, unmodified
+from Maven Central, and starts the game through it. It is not part of the packages. The order
+of its use follows HMCL, GPL-3.0. https://github.com/HMCL-dev/mesa-loader-windows
+
+CustomSkinLoader Universal 15.1 (xfl03, JLChnToZ, ZekerZhayard), GPL-3.0-only.
+The unmodified jar, license and corresponding tagged source are included.
+https://github.com/xfl03/MCCustomSkinLoader/releases/tag/v15.1
+
+Android edition uses the arm64 OpenJDK, Pojav JNI bridge, patched LWJGL and mobile renderer components distributed in Zalith Launcher 2.9.2, commit ea0a8a64cc2127be605c49117eeb33fbaaf9a49b. In the bridge and in LWJGL the environment variable POJAV_RENDERER is renamed to FORUM_RENDERER by android-runtime/prepare.py, which also changes the name that Java 17, 21 and 25 give for themselves (java.runtime.name). Forum Launcher is an independent application with its own interface, account and installer. The settings of the game on a phone in PhoneSetup.kt follow Zalith Launcher 2 (ZalithLauncher, GPL-3.0-only) and Millida Launcher for Android (https://github.com/millida/launcher-mobile, GPL-3.0). On a phone the engine replaces older copies of three libraries of the game with JNA 5.13.0 (Apache-2.0 or LGPL-2.1-or-later), OSHI 6.3.0 (MIT) and ASM 5.0.4 (BSD-3-Clause), unmodified from Maven Central. Author notices and source references are in licenses/Android-runtime.txt. Each JRE contains its upstream legal notices.

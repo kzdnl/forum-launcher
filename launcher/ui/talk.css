@@ -1,0 +1,109 @@
+/* What a private chat has beside words: voice messages, stickers, reactions, the menu of a
+   message and the recorder. The site and the launcher read the same file (launcher/ui/talk.css
+   is its copy, a test compares the two), so it uses only the colours both of them have. */
+.talk-icon { width: 20px; height: 20px; flex: none; }
+.talk-tool {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 14px; background: transparent; color: var(--muted); cursor: pointer; transition: background .15s, color .15s, transform .15s;
+}
+.talk-tool svg { width: 21px; height: 21px; }
+.talk-tool:hover { background: var(--raised); color: var(--ink); }
+.talk-tool:active { transform: scale(.93); }
+.talk-tool:disabled { opacity: .5; cursor: progress; }
+.talk-tool.is-main { border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+.talk-tool:focus-visible, .talk-play:focus-visible, .talk-speed:focus-visible, .talk-chip:focus-visible, .talk-open:focus-visible, .talk-pick:focus-visible, .talk-pack:focus-visible, .talk-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* A voice message: the button, the wave with the place in it, the time and the speed. */
+.talk-voice { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "play line line" "play time speed"; align-items: center; gap: 0 10px; width: min(270px, 62vw); padding: 3px 0; }
+.talk-play { grid-area: play; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); cursor: pointer; transition: transform .15s; }
+.talk-play:hover { transform: scale(1.06); }
+.talk-play:active { transform: scale(.94); }
+.talk-play .talk-icon { width: 18px; height: 18px; }
+.talk-line { grid-area: line; position: relative; min-width: 0; height: 28px; }
+.talk-wave { display: block; width: 100%; height: 100%; fill: currentColor; }
+.talk-wave rect { opacity: .34; transition: opacity .12s; }
+.talk-wave rect.is-heard { opacity: 1; }
+.talk-line input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.talk-line:has(input:focus-visible) { border-radius: 6px; outline: 2px solid currentColor; outline-offset: 2px; }
+.talk-time { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: .8; }
+.talk-voice .talk-time { grid-area: time; }
+.talk-speed { grid-area: speed; min-width: 38px; min-height: 22px; padding: 0 7px; border: 0; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.talk-speed:hover { background: color-mix(in srgb, currentColor 24%, transparent); }
+.talk-voice.is-loading .talk-play { animation: talk-wait 1s ease-in-out infinite; }
+.own .talk-play { background: var(--accent-ink); color: var(--accent); }
+@keyframes talk-wait { 50% { opacity: .45; } }
+
+.talk-sticker { display: block; width: 120px; height: 120px; object-fit: contain; }
+.talk-voice + p, .talk-sticker + p { display: none; }
+
+/* Reactions under a message and the button that opens its menu. */
+.talk-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.talk-chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 7px; border: 0; border-radius: 999px;
+  background: color-mix(in srgb, currentColor 11%, transparent); color: inherit; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; animation: talk-in .25s cubic-bezier(.34, 1.56, .64, 1);
+}
+.talk-chip img { width: 22px; height: 22px; object-fit: contain; }
+.talk-chip:hover { background: color-mix(in srgb, currentColor 20%, transparent); }
+.talk-chip[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 55%, transparent); }
+[data-message-id] { position: relative; }
+.talk-open {
+  position: absolute; top: 50%; left: calc(100% + 4px); display: grid; place-items: center; width: 34px; height: 34px; margin-top: -17px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .15s, background .15s, color .15s;
+}
+.own > .talk-open { right: calc(100% + 4px); left: auto; }
+.talk-open .talk-icon { width: 18px; height: 18px; }
+.talk-open:hover { background: var(--raised); color: var(--ink); }
+[data-message-id]:hover > .talk-open, .talk-open:focus-visible, .talk-open[aria-expanded=true] { opacity: 1; }
+@media (hover: none) { .talk-open { opacity: .62; } }
+
+.talk-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; display: grid; width: max-content; min-width: 220px; padding: 6px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--talk-sheet); color: var(--ink); box-shadow: 0 18px 44px -14px rgba(0, 0, 0, .45); animation: talk-in .16s ease-out;
+}
+.own > .talk-menu, .talk-menu.is-end { right: 0; left: auto; }
+.talk-menu.is-above { top: auto; bottom: calc(100% + 6px); }
+.talk-quick { display: flex; gap: 2px; }
+.talk-quick .talk-pick { width: 42px; height: 42px; }
+.talk-act { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.talk-act:hover { background: var(--raised); }
+.talk-act .talk-icon { width: 17px; height: 17px; color: var(--muted); }
+.talk-act[data-sure], .talk-act[data-talk=take]:hover { color: var(--danger); }
+.talk-act:disabled { opacity: .5; }
+.talk-menu .talk-ask { margin: 4px 10px 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+@keyframes talk-in { from { opacity: 0; transform: scale(.92); } }
+
+/* The panel of stickers over the composer. */
+.talk-panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: min(340px, 46vh); min-height: 0; padding: 10px 12px 0; border-top: 1px solid var(--line); background: var(--talk-sheet); }
+.talk-panel-head { display: flex; align-items: center; gap: 6px; }
+.talk-search { position: relative; flex: 1; min-width: 0; margin: 0; }
+.talk-search .talk-icon { position: absolute; top: 50%; left: 13px; width: 17px; height: 17px; margin-top: -8.5px; color: var(--muted); pointer-events: none; }
+.talk-search input { width: 100%; height: 42px; min-height: 0; margin: 0; padding: 0 12px 0 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--talk-field); color: var(--ink); font: inherit; font-size: 14px; }
+.talk-packs { display: flex; gap: 6px; margin: 8px -12px 0; padding: 0 12px 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.talk-packs::-webkit-scrollbar { display: none; }
+.talk-pack { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--raised); color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.talk-pack:hover { color: var(--ink); }
+.talk-pack[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.talk-scroll { min-height: 0; margin: 0 -12px; padding: 2px 12px 10px; overflow: auto; overscroll-behavior: contain; }
+.talk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 4px; }
+.talk-pick { display: grid; place-items: center; min-width: 0; aspect-ratio: 1; padding: 6px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; transition: background .15s; }
+.talk-pick img { width: 100%; height: 100%; object-fit: contain; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.talk-pick:hover { background: var(--raised); color: var(--ink); }
+.talk-pick:hover img, .talk-pick:focus-visible img { transform: scale(1.12) rotate(-4deg); }
+.talk-pick:active img { transform: scale(.9); }
+.talk-pick:disabled { opacity: .45; cursor: progress; }
+.talk-more { margin: 10px 0 0; font-size: 12.5px; text-align: center; color: var(--muted); }
+
+/* The recorder takes the place of the composer. */
+.talk-rec { grid-column: 1 / -1; display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 44px; }
+.is-recording > :not(.talk-rec, .form-status) { display: none !important; }
+.talk-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: talk-wait 1.2s ease-in-out infinite; }
+.talk-rec .talk-line { flex: 1; height: 32px; color: var(--accent); }
+.talk-rec .talk-wave rect { opacity: .9; }
+.talk-rec .talk-time { min-width: 34px; font-size: 14px; opacity: 1; }
+.talk-rec.is-over .talk-dot { animation: none; opacity: .4; }
+.talk-rec.is-sending { opacity: .7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .talk-chip, .talk-menu, .talk-dot, .talk-voice.is-loading .talk-play { animation: none; }
+  .talk-pick img, .talk-play, .talk-tool { transition: none; }
+}

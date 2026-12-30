@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The folder of downloaded launcher updates is shared with the system installer, and the films of
+     the player with the app they choose for it. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+    <files-path name="films" path="Forum Minecraft/" />
+</paths>

@@ -1,0 +1,29 @@
+portablemc 5.0.6
+Copyright Théo Rozier and portablemc contributors.
+Licensed under the Apache License, Version 2.0 (see LICENSE-APACHE).
+Source: https://github.com/theorzr/portablemc
+
+Forum Launcher (forum-minecraft.ru) modifies this copy:
+- src/http.rs: connection, read and keep-alive timeouts, so a stalled host fails
+  instead of holding the install; the application may set its user agent and choose
+  the proxy of a request; on Windows the certificates that browsers trust are added
+  to those of the system.
+- src/download.rs: downloads go to a ".part" file that resumes with an HTTP range
+  after a network failure or a restart; temporary failures are retried with a
+  growing pause; the application may name a mirror for any address and the number
+  of parallel downloads; progress never counts the same bytes twice; the mirror is
+  asked when a host refuses a file, and first of all when the application says so;
+  a file another program holds is waited for; a download that crawls or a host that
+  says nothing gives way to the next address.
+- src/fabric/mod.rs: the lists of Fabric, Quilt, Legacy Fabric and Babric are asked through
+  src/download.rs, which has a mirror for them too.
+- src/base/mod.rs: the sizes of the game's resources are read a folder at a time
+  instead of a file at a time; where the system allows no hard links, as Android does,
+  a file is copied instead; the description of a loader is written to a ".part" file and
+  takes its place when it is whole; on a Mac with a processor of Apple the versions that
+  have no libraries for it are installed for Intel, with a Java of their own.
+- src/forge/mod.rs: the installer processor event carries its position and count;
+  the game's mappings come through src/download.rs instead of a Java program; the
+  Java programs of the installer give up on a host that does not answer; what was
+  unpacked for the installer is removed after it; on Android, where Java packs with the
+  phone's own zlib, an archive made by the installer is judged by what it holds.

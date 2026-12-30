@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon of the game: a block with its three faces, white on transparent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M12,2.6l8,4.4l-8,4.4l-8,-4.4z" />
+    <path android:fillColor="#B3FFFFFF" android:pathData="M3.4,8.4l7.8,4.3v8.7l-7.8,-4.3z" />
+    <path android:fillColor="#80FFFFFF" android:pathData="M20.6,8.4l-7.8,4.3v8.7l7.8,-4.3z" />
+</vector>

@@ -1,0 +1,37 @@
+Mobile OpenJDK and rendering components
+
+Zalith Launcher 2, copyright (C) 2025–2026 MovTery and contributors, GPL-3.0-or-later.
+Pinned corresponding source https://github.com/ZalithLauncher/ZalithLauncher2/tree/ea0a8a64cc2127be605c49117eeb33fbaaf9a49b
+The binary distribution used as the build input is verified by SHA-256 in android-runtime/prepare.py. Only the OpenJDK, rendering, sound, JNI and AWT components are used in Forum Launcher. The upstream launcher and account screens are not included.
+OpenJDK includes GPL v2 and the Classpath Exception. License texts and notices under legal/ or ASSEMBLY_EXCEPTION and LICENSE in the selected Java runtime remain in the distribution.
+
+Third-party credits as recorded by the upstream distribution:
+| ByteHook                              | Copyright © 2020-2024 ByteDance, Inc.                                                                         | MIT License          | [Link↗](https://github.com/bytedance/bhook)                                        |
+| gl4es_extra_extra                     | Copyright © 2016-2018 Sebastien Chevalier; Copyright (c) 2013-2016 Ryan Hileman                               | MIT License          | [Link↗](https://github.com/PojavLauncherTeam/gl4es_extra_extra)                    |
+| LWJGL - Lightweight Java Game Library | Copyright © 2012-present Lightweight Java Game Library All rights reserved.                                   | BSD 3-Clause License | [Link↗](https://github.com/LWJGL/lwjgl3)                                           |
+| Mesa                                  | Copyright © The Mesa Authors                                                                                  | MIT License          | [Link↗](https://mesa3d.org/)                                                       |
+| MobileGlues                           | Copyright © 2025-2026 MobileGL-Dev                                                                           | LGPL-2.1 License     | [Link↗](https://github.com/MobileGL-Dev/MobileGlues)                             |
+| NG-GL4ES                              | Copyright © 2016-2018 Sebastien Chevalier; Copyright © 2013-2016 Ryan Hileman; Copyright (c) 2025-2026 BZLZHH | MIT License          | [Link↗](https://github.com/BZLZHH/NG-GL4ES)                                        |
+| sdl2-compat                           | Copyright (C) 2026 Sam Lantinga <slouken@libsdl.org>                                                          | Zlib License         | [Link↗](https://github.com/libsdl-org/sdl2-compat)                                 |
+| SDL3                                  | Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>                                                     | Zlib License         | [Link↗](https://github.com/libsdl-org/SDL)                                         |
+
+Bundled source archive
+The forum source download includes the Forum Launcher tree and the original source archive of the desktop release. The third-party directory contains the following projects and their copyright notices. The upstream binary input and its digest are pinned in android-runtime/prepare.py. Vendored libraries are unchanged from that distribution except for the Android JRE installation layout and the Forum Java command relay, both of which are defined in this tree.
+
+OpenJDK source and Android build patches
+Java 8    openjdk/jdk8u    cea3cd4c1d7aa70e998d45ca2e419793a550321e    ZalithLauncher/Android-OpenJDK-Build 646c2c04e5f87574e31bd104f3be46dc2b52df91
+Java 17   openjdk/jdk17u   10ebaa9a96d18973cfd08ec6828965886945f14f    ZalithLauncher/Android-OpenJDK-Build 8d3afb06c9ba5122cd3524627bbeab6d07077384
+Java 21   openjdk/jdk21u   7a7090bd432d6e8b4e6106593957513a84e7add4    ZalithLauncher/Android-OpenJDK-Build fa922eda134d1c51660cfa1780af80337714beaa
+Java 25   openjdk/jdk25u   d748fac9683a445a8d76c40f132a83604df82efb    ZalithLauncher/Android-OpenJDK-Build cc7dec66fa4c6af7e3981fd3a464e6aeec891f6d
+
+Rendering, native interfaces and audio
+ZalithLauncher/ZalithLauncher2 ea0a8a64cc2127be605c49117eeb33fbaaf9a49b provides the pinned JNI sources and LWJGL modifications.
+ZalithLauncher/lwjgl3 ddf2a2aa31b578cc89bc5644fba5057f56d66867 (3.3.3) and ef3ffcba821accd5274be9661c2a6604a13e607c (3.4.1).
+PojavLauncherTeam/caciocavallo 9388be323f62f701774993bebb53a292cee01d2a and PojavLauncherTeam/caciocavallo17 cdc19a131a0bc83057adbdcac67bc6fdebc32679 are the upstream Cacio source snapshots.
+MobileGL-Dev/MobileGlues 0c27a3a8b3f51babd59fcca8ff59f28cbee1eecd is the 2.0.1.0 source snapshot contemporaneous with the bundled renderer.
+kcat/openal-soft b2c48f7718ef3fcf67921a8b6534c4914e328970 is OpenAL Soft 1.25.2.
+bytedance/bhook 642257e470a3d80ebc3428ff1e3b2d195721b636 is ByteHook 1.0.10.
+PojavLauncherTeam/gl4es_extra_extra 29ce13078b688edfc2a12716043f90c459f5ef2a provides the legacy OpenGL bridge source.
+The Android APK also contains the original bundled component notices in assets/third-party-notices/.
+
+Minecraft 26.3 uses the arm64 LWJGL 3.4.3 and SDL3 runtime built from Aotium/BuildNatives4Android commit 9b2d32ba232f427c659800f7ae6edf2d039712fe. Its project notices appear under assets/third-party-notices/sdl-runtime. The Android SDL Java host is from Aotium/TesseraMobile commit a0a0b81d3cc37e103d2db15a9ebe2109eaf2e5e4. Both source archives accompany this distribution. The upstream build manifest records versions of SDL, LWJGL, OpenAL, FreeType, shaderc, SPIRV-Cross, jemalloc and libffi. The ES shader adjustment is derived locally from the player's installed game.

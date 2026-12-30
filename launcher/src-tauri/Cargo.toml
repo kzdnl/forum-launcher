@@ -1,0 +1,90 @@
+[package]
+name = "forum-launcher"
+version = "2.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Minecraft launcher for forum-minecraft.ru"
+authors = ["Forum Minecraft <support@forum-minecraft.ru>"]
+homepage = "https://forum-minecraft.ru/launcher/"
+
+[lib]
+name = "forum_launcher"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+portablemc = "5.0.6"
+md5 = "0.8"
+uuid = "1"
+futures-util = "0.3"
+base64 = "0.22"
+tauri = { version = "2", features = [] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Trusted are the certificates the launcher brings and those of the system: an antivirus that
+# looks into HTTPS signs every site with its own, and an old system may lack the newest ones.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "rustls-tls-native-roots", "json", "stream", "socks"] }
+tokio = { version = "1", features = ["sync", "time", "net", "io-util", "macros", "rt-multi-thread"] }
+url = "2"
+sha2 = "0.10"
+hex = "0.4"
+rand = "0.8"
+zip = { version = "4", default-features = false, features = ["deflate"] }
+flate2 = { version = "1", default-features = false }
+regex = "1"
+percent-encoding = "2"
+tempfile = "3"
+socket2 = "0.6"
+if-addrs = "0.16.0"
+os_info = "3"
+# The noise behind a voice in the player's films (film/hush.rs).
+nnnoiseless = { version = "0.5.1", default-features = false }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_LibraryLoader", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# What plays in the system, for the island of the game (music.rs), and films of the game with the
+# encoders and the sound of Windows (film/); Tauri brings the same crate.
+windows = { version = "0.62", features = ["Foundation", "Graphics_Imaging", "Media_Control", "Networking_Connectivity", "Storage_Streams", "Win32_Devices_FunctionDiscovery", "Win32_Foundation", "Win32_Media_Audio", "Win32_Media_KernelStreaming", "Win32_Media_MediaFoundation", "Win32_Media_Multimedia", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Performance", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem"] }
+windows-core = "0.62"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
+# The windows where a player chooses files (film/pick_unix.rs).
+rfd = "0.18"
+
+# The window of the game (front_unix.rs) and the recycle bin (film/pick_unix.rs); Tauri brings the same.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
+
+# What plays (players_linux.rs) with its cover, and the window of the game (front_unix.rs); Tauri brings the same.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
+gdk-pixbuf = "0.22"
+x11-dl = "2"
+webkit2gtk = { version = "3", features = ["v2_38"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rustls-platform-verifier = "0.7"
+jni = "0.22"
+
+# portablemc with resumable, retried downloads and a mirror for game files:
+# see vendor/portablemc/NOTICE.
+[patch.crates-io]
+portablemc = { path = "vendor/portablemc" }
+
+[profile.release]
+strip = true

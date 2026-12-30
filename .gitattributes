@@ -1,0 +1,6 @@
+# The Gradle wrapper is a shell script: it keeps LF on Windows checkouts too.
+gradlew text eol=lf
+# The own modpacks are built apart: the build of the site on the server takes no sources of theirs.
+packs export-ignore
+# Goes to players of macOS as it is written here.
+internal/app/launcher-mac.sh text eol=lf

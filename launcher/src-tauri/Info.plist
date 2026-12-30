@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Функция «Игроки рядом» ищет друзей и открытые миры в вашей локальной сети.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Микрофон нужен для голосового чата и звонков друзьям в Forum Launcher.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Forum Launcher спрашивает «Музыку» и Spotify, что сейчас играет, и показывает трек в игре.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Моды, которые вы скачали сами, лаунчер находит в «Загрузках» и кладёт в сборку.</string>
+</dict>
+</plist>
