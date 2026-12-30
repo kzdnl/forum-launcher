@@ -490,9 +490,12 @@ mod tests {
         until(|| fake.0.followed.load(Ordering::SeqCst) == 0).await;
         fake.0.now.send_replace(playing("Тайная", None));
         game.say(b"{\"do\":\"toggle\"}").await;
+        // A service opens all the same: once it has, the press before it has been read too.
+        game.say(b"{\"do\":\"open\",\"name\":\"zvuk\"}").await;
+        until(|| !fake.0.pressed.lock().unwrap().is_empty()).await;
         on.send_replace(true);
         assert_eq!(game.hear().await.unwrap()["title"], "Тайная");
-        assert!(fake.0.pressed.lock().unwrap().is_empty());
+        assert_eq!(*fake.0.pressed.lock().unwrap(), ["https://zvuk.com/"]);
         assert_eq!(fake.0.seats.load(Ordering::SeqCst), 1);
         drop(game);
         until(|| fake.0.seats.load(Ordering::SeqCst) == 0 && fake.0.followed.load(Ordering::SeqCst) == 0).await;
