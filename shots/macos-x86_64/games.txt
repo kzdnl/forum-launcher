@@ -1,0 +1,3 @@
+game new: started
+game client: started
+game old: started

@@ -1,0 +1,55 @@
+curl: (7) Failed to connect to 127.0.0.1:8899 after 0 ms: Could not connect to server
+curl: (28) Connection timed out after 5001 milliseconds
+curl: (28) Connection timed out after 5001 milliseconds
+curl: (28) Connection timed out after 5001 milliseconds
+curl: (28) Connection timed out after 5002 milliseconds
+curl: (28) Connection timed out after 5001 milliseconds
+Downloading Forum Launcher 2.0.0…
+######################################################################## 100.0%
+Installing into /Applications…
+Done: Forum Launcher 2.0.0 is installed and is being opened.
+2315
+Forum Launcher is open now. Close it and run the command again.
+Downloading Forum Launcher 2.0.0…
+######################################################################## 100.0%
+Installing into /Applications…
+Done: Forum Launcher 2.0.0 is installed and is being opened.
+3328
+2.0.0 1798660763 shown
+localspeechrecognition-2026-12-15-045058.ips
+Retired
+cp: /Users/runner/Library/Application Support/ru.forumminecraft.launcher/faults/last: No such file or directory
+cp: /Users/runner/work/forum-launcher/forum-launcher/internal/app/client/forum-client-1.21.1.jar: No such file or directory
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 252 filtered out; finished in 129.27s
+
+launcher/tools/try-game.sh: line 34:  5175 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game new: started
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 252 filtered out; finished in 64.55s
+
+launcher/tools/try-game.sh: line 34:  8121 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game client: started
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 252 filtered out; finished in 82.12s
+
+launcher/tools/try-game.sh: line 34:  9722 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game old: started
