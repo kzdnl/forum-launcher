@@ -1,0 +1,147 @@
+name: Mac trial
+on:
+  push:
+    tags:
+      - launcher-try-*
+permissions:
+  contents: write
+  actions: read
+env:
+  RUST_VERSION: 1.100.1
+  TAURI_CLI_VERSION: 2.13.0
+  ZIG_VERSION: 0.17.1
+  CARGO_TERM_COLOR: always
+  REPORT_URL: https://forum-minecraft.ru/healthz?ci=launcher
+
+jobs:
+  mac:
+    name: Mac ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: arm64-latest, machine: macos-latest, tests: arm64 }
+          - { name: arm64-26, machine: macos-26, tests: arm64 }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      LOG: build-macos-${{ matrix.name }}.log
+      SHOTS: shots/macos-${{ matrix.name }}
+      FORUM_TESTS: ${{ github.workspace }}/parts/forum-launcher-tests-${{ matrix.tests }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-parts
+          path: parts
+          run-id: 52832345733
+          github-token: ${{ github.token }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-macos-x86_64
+          path: out
+          run-id: 52832345733
+          github-token: ${{ github.token }}
+
+      - name: Take the image
+        run: |
+          chmod +x parts/*
+          mkdir -p out volume "$SHOTS"
+          ls -la out
+          hdiutil attach -nobrowse -readonly -mountpoint volume out/Forum-Launcher-macOS.dmg
+          ditto "volume/Forum Launcher.app" "/Applications/Forum Launcher.app"
+          hdiutil detach volume
+          open "/Applications/Forum Launcher.app"
+          sleep 25
+          pkill -x forum-launcher
+
+      - name: Install with the command
+        id: command
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          home="/Applications/Forum Launcher.app" site=http://127.0.0.1:8899
+          rm -rf "$home"
+          mkdir -p site/launcher/download
+          cp out/Forum-Launcher-macOS.dmg site/launcher/download/
+          sum=$(shasum -a 256 out/Forum-Launcher-macOS.dmg | cut -d' ' -f1)
+          version=$(python3 -c 'import json; print(json.load(open("launcher/src-tauri/tauri.conf.json"))["version"])')
+          sed -e "s|@BASE@|$site|g" -e "s|@FILE@|Forum-Launcher-macOS.dmg|g" -e "s|@SHA256@|$sum|g" -e "s|@VERSION@|$version|g" \
+            internal/app/launcher-mac.sh > site/launcher/mac
+          python3 -m http.server 8899 --bind 127.0.0.1 --directory site 2>/dev/null &
+          server=$!
+          trap 'kill $server' EXIT
+          # A Mac of GitHub may take a while to look its own name up before the site answers.
+          curl -fsS --retry 60 --retry-delay 2 --retry-connrefused --retry-all-errors --connect-timeout 5 -o /dev/null $site/launcher/mac
+          curl -fsSL $site/launcher/mac | bash
+          sleep 40
+          screencapture -x "$SHOTS/command.png" || true
+          pgrep -x forum-launcher
+          if xattr -r "$home" | grep quarantine; then echo "macOS would stop this launcher"; exit 1; fi
+          if curl -fsSL $site/launcher/mac | bash; then echo "an open launcher was replaced"; exit 1; fi
+          pkill -x forum-launcher
+          sleep 5
+          touch "$home/former"
+          curl -fsSL $site/launcher/mac | bash
+          sleep 20
+          pgrep -x forum-launcher
+          test ! -e "$home/former"
+          pkill -x forum-launcher
+
+      - name: Fall and tell of it
+        id: fall
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          faults="$HOME/Library/Application Support/ru.forumminecraft.launcher/faults"
+          cat "$faults/began" && echo
+          grep -q shown "$faults/began"
+          touch "$faults/off"
+          if [ ! -d "/Applications/Forum Launcher.app" ]; then
+            hdiutil attach -nobrowse -readonly -mountpoint volume out/Forum-Launcher-macOS.dmg
+            ditto "volume/Forum Launcher.app" "/Applications/Forum Launcher.app"
+            hdiutil detach volume
+          fi
+          open "/Applications/Forum Launcher.app"
+          sleep 20
+          pkill -ABRT -x forum-launcher
+          # macOS holds a fallen program until it has read it, and may write its report later still.
+          for _ in $(seq 90); do pgrep -x forum-launcher >/dev/null || break; sleep 2; done
+          date; ls "$HOME/Library/Logs/DiagnosticReports" || true
+          open "/Applications/Forum Launcher.app"
+          for _ in $(seq 12); do sleep 10; [ ! -s "$faults/last" ] || break; done
+          date; ls "$HOME/Library/Logs/DiagnosticReports" || true
+          pkill -x forum-launcher
+          rm "$faults/off"
+          cp "$faults/last" "$SHOTS/fall.json"
+          head -c 1500 "$faults/last" && echo
+          grep -q '"kind":"fell"' "$faults/last" && grep -q SIGABRT "$faults/last"
+
+      - name: Play real games
+        id: games
+        timeout-minutes: 40
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bash launcher/tools/try-game.sh "$SHOTS" 2>&1 | tee -a "$LOG"
+
+      - name: Keep what was seen
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STEPS: command=${{ steps.command.outcome }},fall=${{ steps.fall.outcome }},games=${{ steps.games.outcome }}
+        run: |
+          mkdir kept; cp -r shots "$LOG" kept/ || true
+          cd kept; echo "${{ matrix.name }} $STEPS" > STEPS.txt; cat STEPS.txt
+          git init -q -b seen; git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Mac trial"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/mac-try-${{ matrix.name }}
