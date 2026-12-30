@@ -2582,6 +2582,13 @@ mod tests {
                 }
                 std::thread::sleep(std::time::Duration::from_millis(400));
             };
+            // One that has loaded still has to draw its menu and to stay open.
+            let stay = std::env::var("FORUM_GAME_STAY").ok().and_then(|v| v.parse().ok()).unwrap_or(0u32);
+            let ready = ready
+                && (0..stay).all(|_| {
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                    child.try_wait().unwrap().is_none()
+                });
             let _ = child.kill();
             let _ = child.wait();
             if ready || repaired {

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Installs and starts real games with the code of the launcher and waits until each has loaded:
+# Installs and starts real games with the code of the launcher and waits until each has loaded and
+# has shown its menu for a while:
 # Minecraft as Mojang gives it, one with Fabric and Forum Client, and one from before Macs with
 # processors of Apple. Runs on the machines of GitHub, where there is a screen (macOS, or Xvfb).
 # The log of each game and what the screen showed last go to the folder given.
@@ -20,14 +21,17 @@ tests() {
   else cargo test --manifest-path "$root/launcher/src-tauri/Cargo.toml" --locked --lib -- "$@"; fi
 }
 look() {
+  # Without the game there is nothing to see, and the picture of its menu would be lost.
+  pgrep -f 'net\.minecraft\.client\.main\.Main|KnotClient' >/dev/null || return 1
   if [ "$(uname)" = Darwin ]; then screencapture -x "$1"; else import -window root "$1"; fi 2>/dev/null
+  pgrep -f 'net\.minecraft\.client\.main\.Main|KnotClient' >/dev/null
 }
 play() {
   local name=$1 dir=$2
   shift 2
   (while sleep 3; do look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png"; done) &
   local eye=$!
-  (export FORUM_GAME_QA="$qa" FORUM_GAME_WAIT=420 "$@"; tests --ignored --exact game::tests::launch_real_game) 2>&1 | grep -v ' Some(' | tail -n 40
+  (export FORUM_GAME_QA="$qa" FORUM_GAME_WAIT=420 FORUM_GAME_STAY=25 "$@"; tests --ignored --exact game::tests::launch_real_game) 2>&1 | grep -v ' Some(' | tail -n 40
   local code=${PIPESTATUS[0]}
   kill "$eye"
   cp "$qa/$dir/smoke.log" "$out/$name.log" 2>/dev/null

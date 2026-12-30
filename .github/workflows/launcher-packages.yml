@@ -217,19 +217,28 @@ jobs:
           curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-parts&stage=end&$query" || true
 
   macos:
-    name: macOS universal image
+    name: macOS image on ${{ matrix.name }}
     needs: macos-parts
-    runs-on: macos-latest
+    # GitHub has few Macs of its own and may give none for a whole quarter of an hour, so two kinds
+    # are asked. Each makes the same universal image and tries it on its processor; one is enough.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: arm64, machine: macos-latest }
+          - { name: x86_64, machine: macos-15-intel }
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 70
     defaults:
       run:
         shell: bash
     env:
-      LOG: build-macos.log
-      FORUM_TESTS: ${{ github.workspace }}/parts/forum-launcher-tests
+      LOG: build-macos-${{ matrix.name }}.log
+      SHOTS: shots/macos-${{ matrix.name }}
+      FORUM_TESTS: ${{ github.workspace }}/parts/forum-launcher-tests-${{ matrix.name }}
     steps:
       - name: Report the start
-        run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos&stage=start&sha=$GITHUB_SHA" || true
+        run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-${{ matrix.name }}&stage=start&sha=$GITHUB_SHA" || true
 
       - uses: actions/checkout@v7
         with:
@@ -262,7 +271,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: package-macos
+          name: package-macos-${{ matrix.name }}
           path: out/Forum-Launcher-macOS.dmg
           compression-level: 0
           if-no-files-found: error
@@ -276,7 +285,7 @@ jobs:
         run: |
           set -eo pipefail
           exec > >(tee -a "$LOG") 2>&1
-          mkdir -p shots volume
+          mkdir -p "$SHOTS" volume
           hdiutil attach -nobrowse -readonly -mountpoint volume out/Forum-Launcher-macOS.dmg
           ditto "volume/Forum Launcher.app" "/Applications/Forum Launcher.app"
           hdiutil detach volume
@@ -284,7 +293,7 @@ jobs:
           codesign --verify --deep --strict "/Applications/Forum Launcher.app"
           open "/Applications/Forum Launcher.app"
           sleep 45
-          screencapture -x shots/macos-launcher.png || true
+          screencapture -x "$SHOTS/launcher.png" || true
           first=$(pgrep -f "$program")
           echo "the launcher is open: $first"
           arch -x86_64 "$program" forumcraft://settings &
@@ -297,12 +306,12 @@ jobs:
           arch -x86_64 "$program" &
           second=$!
           sleep 40
-          screencapture -x shots/macos-launcher-intel.png || true
+          screencapture -x "$SHOTS/launcher-intel.png" || true
           kill -0 "$second"
           kill "$second"
           ls "$HOME/Library/Application Support/ru.forumminecraft.launcher"
           if ls "$HOME"/Library/Logs/DiagnosticReports/forum-launcher* 2>/dev/null; then
-            cat "$HOME"/Library/Logs/DiagnosticReports/forum-launcher* | head -c 60000 > shots/macos-crash.txt
+            cat "$HOME"/Library/Logs/DiagnosticReports/forum-launcher* | head -c 60000 > "$SHOTS/crash.txt"
             exit 1
           fi
 
@@ -328,7 +337,7 @@ jobs:
           sleep 2
           curl -fsSL $site/launcher/mac | bash
           sleep 40
-          screencapture -x shots/macos-command.png || true
+          screencapture -x "$SHOTS/command.png" || true
           pgrep -x forum-launcher
           if xattr -r "$home" | grep quarantine; then echo "macOS would stop this launcher"; exit 1; fi
           if curl -fsSL $site/launcher/mac | bash; then echo "an open launcher was replaced"; exit 1; fi
@@ -340,6 +349,31 @@ jobs:
           pgrep -x forum-launcher
           test ! -e "$home/former"
           pkill -x forum-launcher
+
+      # A fall in native code runs nothing of ours: the next start finds the report of macOS and
+      # tells of it. The switch is off, so the journal of the forum hears nothing of this one.
+      - name: Fall and tell of it
+        id: fall
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          faults="$HOME/Library/Application Support/ru.forumminecraft.launcher/faults"
+          cat "$faults/began" && echo
+          grep -q shown "$faults/began"
+          touch "$faults/off"
+          open "/Applications/Forum Launcher.app"
+          sleep 20
+          pkill -ABRT -x forum-launcher
+          sleep 20
+          ls "$HOME/Library/Logs/DiagnosticReports" || true
+          open "/Applications/Forum Launcher.app"
+          sleep 20
+          pkill -x forum-launcher
+          rm "$faults/off"
+          cp "$faults/last" "$SHOTS/fall.json"
+          head -c 1500 "$faults/last" && echo
+          grep -q '"kind":"fell"' "$faults/last" && grep -q SIGABRT "$faults/last"
 
       - name: Update from the image
         id: update
@@ -355,31 +389,30 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          bash launcher/tools/try-game.sh shots/macos 2>&1 | tee -a "$LOG"
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: log-macos
-          path: |
-            build-macos.log
-            shots
-          if-no-files-found: warn
-          retention-days: 30
+          bash launcher/tools/try-game.sh "$SHOTS" 2>&1 | tee -a "$LOG"
 
       - name: Sum up
         id: sum
         if: always()
         env:
-          STEPS: tools=${{ steps.tools.outcome }},test=${{ steps.test.outcome }},build=${{ steps.build.outcome }},open=${{ steps.open.outcome }},command=${{ steps.command.outcome }},update=${{ steps.update.outcome }},games=${{ steps.games.outcome }}
+          STEPS: tools=${{ steps.tools.outcome }},test=${{ steps.test.outcome }},build=${{ steps.build.outcome }},open=${{ steps.open.outcome }},command=${{ steps.command.outcome }},fall=${{ steps.fall.outcome }},update=${{ steps.update.outcome }},games=${{ steps.games.outcome }}
         run: |
           tail=$(tail -n 12 "$LOG" 2>/dev/null | tr -d '\r' | cut -c1-160 | paste -sd'|' - | tail -c 900)
           query=$(jq -rn --arg r "${{ job.status }}" --arg s "$STEPS" --arg t "$tail" '"result=\($r|@uri)&steps=\($s|@uri)&tail=\($t|@uri)"')
-          curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos&stage=end&$query" || true
-          echo "steps=$STEPS" >> "$GITHUB_OUTPUT"
+          curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-${{ matrix.name }}&stage=end&$query" || true
+          echo "macos-${{ matrix.name }} $STEPS" > "steps-macos-${{ matrix.name }}.txt"
           case "$STEPS" in *failure*|*cancelled*|*skipped*) exit 1 ;; esac
-    outputs:
-      steps: ${{ steps.sum.outputs.steps }}
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: log-macos-${{ matrix.name }}
+          path: |
+            build-macos-${{ matrix.name }}.log
+            steps-macos-${{ matrix.name }}.txt
+            shots
+          if-no-files-found: warn
+          retention-days: 30
 
   linux:
     name: Linux deb
@@ -549,6 +582,7 @@ jobs:
           LOOK
           xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- bash look.sh "shots/$name.png"
           ls ~/.local/share/ru.forumminecraft.launcher
+          grep shown ~/.local/share/ru.forumminecraft.launcher/faults/began
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -591,14 +625,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
           PARTS_RESULT: ${{ needs.macos-parts.result }}
-          MACOS_RESULT: ${{ needs.macos.result }} ${{ needs.macos.outputs.steps }}
+          MACOS_RESULT: ${{ needs.macos.result }}
           LINUX_RESULT: ${{ needs.linux.result }} ${{ needs.linux.outputs.steps }}
           OPEN_RESULT: ${{ needs.linux-open.result }}
         run: |
           mkdir -p downloaded branch
           packages=(Forum-Launcher-Windows-x64.zip Forum-Launcher-Setup.exe Forum-Launcher-macOS.dmg forum-launcher-amd64.deb)
-          for name in "${packages[@]}" build-windows.log build-macos-parts.log build-macos.log build-linux.log; do
-            found=$(find downloaded -type f -name "$name" -print -quit)
+          for name in "${packages[@]}" build-windows.log build-macos-parts.log build-macos-arm64.log build-macos-x86_64.log build-linux.log; do
+            found=$(find downloaded -type f -name "$name" | sort | head -n 1)
             if [ -n "$found" ]; then cp "$found" "branch/$name"; fi
           done
           # What the screens showed, and the logs of the games.
@@ -613,6 +647,7 @@ jobs:
             echo "windows $WINDOWS_RESULT"
             echo "macos-parts $PARTS_RESULT"
             echo "macos $MACOS_RESULT"
+            find ../downloaded -name 'steps-macos-*.txt' -exec cat {} +
             echo "linux $LINUX_RESULT"
             echo "linux-open $OPEN_RESULT"
           } > BUILD.txt

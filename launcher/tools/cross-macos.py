@@ -133,13 +133,13 @@ def build(out, processors, tests, debug):
         common = ["--locked", "--target", triple]
         subprocess.run(["cargo", "build", *common, "--bins", "--features", "custom-protocol", *([] if debug else ["--release"])], cwd=CRATE, env=env, check=True)
         shutil.copy2(target / triple / ("debug" if debug else "release") / "forum-launcher", out / f"forum-launcher-{name}")
-        if tests and name == processors[0]:
+        if tests:
             # The answer is read, so it comes without colours, which GitHub's machines ask for.
             plain = env | {"CARGO_TERM_COLOR": "never"}
             said = subprocess.run(["cargo", "test", *common, "--lib", "--no-run"], cwd=CRATE, env=plain, check=True, stderr=subprocess.PIPE, text=True, encoding="utf-8").stderr
             print(said, file=sys.stderr)
             program = re.findall(r"Executable .*\((.+)\)", said)[-1]
-            shutil.copy2(CRATE / program, out / "forum-launcher-tests")
+            shutil.copy2(CRATE / program, out / f"forum-launcher-tests-{name}")
     print("\n".join(f"{p.stat().st_size:>12}  {p}" for p in sorted(out.iterdir())))
 
 
@@ -149,7 +149,7 @@ if __name__ == "__main__":
         sys.exit(compiler(rest) if kind == "cc" else link(rest) if kind == "ld" else subprocess.call([zig(), "ar", *rest]))
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--tests", action="store_true", help="the tests too, for the first processor")
+    parser.add_argument("--tests", action="store_true", help="the tests too")
     parser.add_argument("--debug", action="store_true")
     parser.add_argument("--processor", choices=PROCESSORS, help="only this one")
     wanted = parser.parse_args()

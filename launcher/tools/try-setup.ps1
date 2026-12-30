@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'This is for a clean machine: it removes the installed launcher.' }
 
 $folder = Join-Path $env:LOCALAPPDATA 'Programs\Forum Launcher'
-$program = Join-Path $folder 'Forum Launcher.exe'
+$program = Join-Path $folder 'forum-launcher.exe'
 $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ru.forumminecraft.launcher'
 $links = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) | ForEach-Object { Join-Path $_ 'Forum Launcher.lnk' }
 $work = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'setup')

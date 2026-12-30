@@ -851,6 +851,8 @@ mod tests {
         assert!(said.total >= said.free && said.auto >= said.least && said.most >= said.auto, "{said:?}");
         assert_eq!((said.heap, said.mods), (None, 0));
         assert!(said.start.heap <= said.auto && said.start.heap >= said.auto * 3 / 5, "{said:?}");
-        assert!(serde_json::to_value(&said).unwrap()["disk"]["way"] == "auto");
+        // Only Windows lends a game its memory from the disk.
+        let way = serde_json::to_value(&said).unwrap()["disk"]["way"].clone();
+        assert!(if cfg!(windows) { way == "auto" } else { way.is_null() }, "{way}");
     }
 }

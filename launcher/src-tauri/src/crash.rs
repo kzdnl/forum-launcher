@@ -1711,9 +1711,13 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let game = |id: &str| root.path().join("profiles").join(id).join(".minecraft");
         let text = |id: &str| fs::read_to_string(game(id).join("options.txt")).unwrap_or_default();
+        // Linux gives files written one right after another the same time, and here the last one counts.
+        let (began, later) = (std::time::SystemTime::now(), std::cell::Cell::new(0));
         let put = |path: &Path, text: &str| {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
+            later.set(later.get() + 1);
+            fs::File::options().write(true).open(path).unwrap().set_modified(began + std::time::Duration::from_secs(later.get())).unwrap();
         };
         assert!(greet(root.path(), &game("first")).unwrap());
         assert_eq!(text("first"), "lang:ru_ru\nonboardAccessibility:false\n");
