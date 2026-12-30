@@ -36,12 +36,22 @@ fn put(home: &Path, at: u64, state: &str) {
 /// second one, which only brings the first to the front, is no start.
 #[cfg(not(windows))]
 pub fn begin(home: &Path) {
-    if let Some(note) = last(home, |since| report("forum-launcher", None, since)) {
+    let before = fs::read_to_string(mark(home)).unwrap_or_default();
+    let fall = |since| report("forum-launcher", None, since);
+    let note = last(&before, fall);
+    let whole = note.as_ref().is_some_and(|note| !note.log.is_empty());
+    if let Some(note) = note {
         faults::keep(home, note, faults::now());
     }
     put(home, faults::now(), WAITS);
-    std::thread::spawn(|| {
+    let home = home.to_owned();
+    std::thread::spawn(move || {
         std::thread::sleep(LATE);
+        // A player opens the launcher again at once, and macOS may still be writing its report.
+        if let Some(note) = (!whole).then(|| last(&before, fall)).flatten().filter(|note| !note.log.is_empty()) {
+            put(&home, faults::now(), if SHOWN.load(Ordering::Relaxed) { "shown" } else { WAITS });
+            faults::tell_last(note, Duration::from_secs(6));
+        }
         if !SHOWN.load(Ordering::Relaxed) {
             let mut note = Note::new("launcher", "webview", "Окно лаунчера не открылось за минуту");
             note.detail = tauri::webview_version().unwrap_or_default();
@@ -77,10 +87,9 @@ pub fn closed(home: &Path) {
     }
 }
 
-/// How the last start has ended, when it was not the player who ended it.
-fn last(home: &Path, report: impl Fn(SystemTime) -> String) -> Option<Note> {
-    let text = fs::read_to_string(mark(home)).unwrap_or_default();
-    let mut words = text.split(' ');
+/// How the start with this mark has ended, when it was not the player who ended it.
+fn last(mark: &str, report: impl Fn(SystemTime) -> String) -> Option<Note> {
+    let mut words = mark.split(' ');
     let version = words.next().unwrap_or_default();
     let since = words.next().and_then(|at| at.parse().ok()).map_or_else(|| SystemTime::now() - BACK, |at| UNIX_EPOCH + Duration::from_secs(at));
     let log = report(since);
@@ -206,17 +215,18 @@ mod tests {
     fn a_start_that_ended_without_a_word_is_told_by_the_next_one() {
         let home = tempfile::tempdir().unwrap();
         let (home, none) = (home.path(), |_: SystemTime| String::new());
-        assert_eq!(last(home, none), None);
+        let text = || fs::read_to_string(mark(home)).unwrap_or_default();
+        assert_eq!(last(&text(), none), None);
         // The very first try may have been stopped by the system itself: nothing of ours has run.
-        assert_eq!(last(home, |_| "# C".into()).unwrap().kind, "fell");
+        assert_eq!(last(&text(), |_| "# C".into()).unwrap().kind, "fell");
         put(home, 1_798_000_000, WAITS);
-        let note = last(home, none).unwrap();
+        let note = last(&text(), none).unwrap();
         assert_eq!((note.step.as_str(), note.kind.as_str(), note.detail), ("launcher", "unopened", format!("Forum Launcher {}", env!("CARGO_PKG_VERSION"))));
         closed(home);
-        assert_eq!(last(home, none), None);
+        assert_eq!(last(&text(), none), None);
         put(home, 1_798_000_000, "shown");
-        assert_eq!(last(home, none), None);
-        let note = last(home, |since| if since == UNIX_EPOCH + Duration::from_secs(1_798_000_000) { "# C".into() } else { String::new() }).unwrap();
+        assert_eq!(last(&text(), none), None);
+        let note = last(&text(), |since| if since == UNIX_EPOCH + Duration::from_secs(1_798_000_000) { "# C".into() } else { String::new() }).unwrap();
         assert_eq!((note.kind.as_str(), note.log.as_str()), ("fell", "# C"));
     }
 }

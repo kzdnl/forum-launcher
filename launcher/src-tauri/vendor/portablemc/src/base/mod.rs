@@ -713,6 +713,10 @@ impl Installer {
 
         }
 
+        if TRANSLATED.load(Ordering::Relaxed) {
+            renew_window_library(&mut libraries);
+        }
+
         handler.on_event(Event::FilterLibraries { libraries: &mut libraries });
         handler.on_event(Event::LoadedLibraries { libraries: &libraries });
 
@@ -2648,6 +2652,28 @@ fn choose_processor(hierarchy: &[LoadedVersion]) -> Result<()> {
     Ok(())
 }
 
+/// The window library (GLFW) of the versions before 1.19 does not find the display of a Mac with a
+/// processor of Apple («Cocoa: Failed to find service port for display»), and the game stops before
+/// its window. Mojang's own one of 1.21 finds it and has every function that they ask for.
+fn renew_window_library(libraries: &mut [LoadedLibrary]) {
+    for lib in libraries {
+        let old = lib.natives
+            && lib.name.group() == "org.lwjgl"
+            && lib.name.artifact() == "lwjgl-glfw"
+            && ["3.0.", "3.1.", "3.2."].iter().any(|v| lib.name.version().starts_with(v));
+        let name = lib.name.with_version("3.3.3").and_then(|name| name.with_classifier(Some("natives-macos")));
+        if let (true, Some(name)) = (old, name) {
+            lib.path = None;  // Ensure that the path is recomputed.
+            lib.download = Some(LibraryDownload {
+                url: format!("https://libraries.minecraft.net/{}", name.url()),
+                size: Some(140884),
+                sha1: Some([0xa1, 0xbf, 0x40, 0x0f, 0x6b, 0xc6, 0x4e, 0x61, 0x95, 0x59, 0x6c, 0xb1, 0x43, 0x0d, 0xaf, 0xda, 0x46, 0x09, 0x07, 0x51]),
+            });
+            lib.name = name;
+        }
+    }
+}
+
 /// Return the default OS name for rules.
 /// Returning none if the OS is not known.
 /// 
@@ -2730,6 +2756,32 @@ fn mojang_jvm_platform() -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn old_games_get_a_window_library_that_finds_the_display() {
+
+        use super::{renew_window_library, LoadedLibrary};
+        use crate::maven::Gav;
+
+        let lib = |artifact, version, classifier, natives| LoadedLibrary {
+            name: Gav::new("org.lwjgl", artifact, version, classifier, None).unwrap(),
+            path: Some("old.jar".into()),
+            download: None,
+            natives,
+        };
+        let mut all = [
+            lib("lwjgl-glfw", "3.2.1", Some("natives-macos"), true),
+            lib("lwjgl-glfw", "3.2.1", None, false),
+            lib("lwjgl-openal", "3.2.1", Some("natives-macos"), true),
+            lib("lwjgl-glfw", "3.3.1", Some("natives-macos"), true),
+        ];
+        renew_window_library(&mut all);
+        let new = all[0].download.as_ref().unwrap();
+        assert_eq!(new.url, "https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-macos.jar");
+        assert_eq!((all[0].name.version(), &all[0].path), ("3.3.3", &None));
+        assert!(all[1..].iter().all(|lib| lib.path.is_some() && lib.download.is_none()));
+
+    }
 
     #[test]
     fn a_disk_without_hard_links_gets_copies() {

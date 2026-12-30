@@ -220,13 +220,14 @@ jobs:
     name: macOS image on ${{ matrix.name }}
     needs: macos-parts
     # GitHub has few Macs of its own and may give none for a whole quarter of an hour, so two kinds
-    # are asked. Each makes the same universal image and tries it on its processor; one is enough.
+    # are asked, and both systems. Each makes the same universal image and tries it.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: arm64, machine: macos-15 }
-          - { name: x86_64, machine: macos-15-intel }
+          - { name: arm64, processor: arm64, machine: macos-latest }
+          - { name: arm64-15, processor: arm64, machine: macos-15 }
+          - { name: x86_64, processor: x86_64, machine: macos-15-intel }
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 70
     defaults:
@@ -235,7 +236,7 @@ jobs:
     env:
       LOG: build-macos-${{ matrix.name }}.log
       SHOTS: shots/macos-${{ matrix.name }}
-      FORUM_TESTS: ${{ github.workspace }}/parts/forum-launcher-tests-${{ matrix.name }}
+      FORUM_TESTS: ${{ github.workspace }}/parts/forum-launcher-tests-${{ matrix.processor }}
     steps:
       - name: Report the start
         run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-${{ matrix.name }}&stage=start&sha=$GITHUB_SHA" || true
@@ -371,10 +372,12 @@ jobs:
           open "/Applications/Forum Launcher.app"
           sleep 20
           pkill -ABRT -x forum-launcher
-          sleep 20
-          ls "$HOME/Library/Logs/DiagnosticReports" || true
+          # macOS holds a fallen program until it has read it, and may write its report later still.
+          for _ in $(seq 90); do pgrep -x forum-launcher >/dev/null || break; sleep 2; done
+          date; ls "$HOME/Library/Logs/DiagnosticReports" || true
           open "/Applications/Forum Launcher.app"
-          sleep 20
+          for _ in $(seq 12); do sleep 10; [ ! -s "$faults/last" ] || break; done
+          date; ls "$HOME/Library/Logs/DiagnosticReports" || true
           pkill -x forum-launcher
           rm "$faults/off"
           cp "$faults/last" "$SHOTS/fall.json"
@@ -391,7 +394,7 @@ jobs:
 
       - name: Play real games
         id: games
-        timeout-minutes: 30
+        timeout-minutes: 40
         continue-on-error: true
         run: |
           set -o pipefail
@@ -637,7 +640,7 @@ jobs:
         run: |
           mkdir -p downloaded branch
           packages=(Forum-Launcher-Windows-x64.zip Forum-Launcher-Setup.exe Forum-Launcher-macOS.dmg forum-launcher-amd64.deb)
-          for name in "${packages[@]}" build-windows.log build-macos-parts.log build-macos-arm64.log build-macos-x86_64.log build-linux.log; do
+          for name in "${packages[@]}" build-windows.log build-macos-parts.log build-macos-arm64.log build-macos-arm64-15.log build-macos-x86_64.log build-linux.log; do
             found=$(find downloaded -type f -name "$name" | sort | head -n 1)
             if [ -n "$found" ]; then cp "$found" "branch/$name"; fi
           done
