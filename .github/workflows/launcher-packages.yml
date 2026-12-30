@@ -225,7 +225,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: arm64, machine: macos-latest }
+          - { name: arm64, machine: macos-15 }
           - { name: x86_64, machine: macos-15-intel }
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 70
@@ -334,7 +334,8 @@ jobs:
           python3 -m http.server 8899 --bind 127.0.0.1 --directory site 2>/dev/null &
           server=$!
           trap 'kill $server' EXIT
-          sleep 2
+          # A Mac of GitHub may take a while to look its own name up before the site answers.
+          curl -fsS --retry 60 --retry-delay 2 --retry-connrefused --retry-all-errors --connect-timeout 5 -o /dev/null $site/launcher/mac
           curl -fsSL $site/launcher/mac | bash
           sleep 40
           screencapture -x "$SHOTS/command.png" || true
@@ -362,6 +363,11 @@ jobs:
           cat "$faults/began" && echo
           grep -q shown "$faults/began"
           touch "$faults/off"
+          if [ ! -d "/Applications/Forum Launcher.app" ]; then
+            hdiutil attach -nobrowse -readonly -mountpoint volume out/Forum-Launcher-macOS.dmg
+            ditto "volume/Forum Launcher.app" "/Applications/Forum Launcher.app"
+            hdiutil detach volume
+          fi
           open "/Applications/Forum Launcher.app"
           sleep 20
           pkill -ABRT -x forum-launcher

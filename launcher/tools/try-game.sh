@@ -15,6 +15,11 @@ cp "$root/internal/app/client/forum-client-1.21.1.jar" "$qa/mods/"
 api=$(sed -n 's/^fabric_version=//p' "$root/launcher/client-mod/gradle.properties")
 loader=$(sed -n 's/^loader_version=//p' "$root/launcher/client-mod/gradle.properties")
 curl -sSfL --retry 3 -o "$qa/mods/fabric-api.jar" "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$api/fabric-api-$api.jar" || exit 1
+if [ "$(uname)" = Darwin ]; then
+  clang -dynamiclib -fno-objc-arc -Wno-deprecated-declarations -arch x86_64 -arch arm64 -mmacosx-version-min=11.0 \
+    -framework AppKit -o "$qa/soft-gl.dylib" "$root/launcher/tools/soft-gl.m" || exit 1
+  export JAVA_TOOL_OPTIONS="-agentpath:$qa/soft-gl.dylib"
+fi
 
 tests() {
   if [ -n "${FORUM_TESTS:-}" ]; then (cd "$root/launcher/src-tauri" && "$FORUM_TESTS" "$@")

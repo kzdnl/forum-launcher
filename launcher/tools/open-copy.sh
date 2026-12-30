@@ -28,6 +28,7 @@ paths=(
   launcher/tools/cross-macos.py
   launcher/tools/cross-macos.txt
   launcher/tools/open-copy.sh
+  launcher/tools/soft-gl.m
   launcher/tools/try-game.sh
   launcher/tools/try-setup.ps1
   launcher/ui
