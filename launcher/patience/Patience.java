@@ -1,5 +1,8 @@
 package ru.forumminecraft.patience;
 
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Frame;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -9,12 +12,14 @@ import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.security.ProtectionDomain;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Gives the requests of a loading modpack an end. Java's own HTTP client waits for an answer without
@@ -37,7 +42,13 @@ import java.util.concurrent.TimeUnit;
  * of 1.14 to 1.19.4 told to join one connects while its loading screen still stands: the world comes before
  * the models of the blocks and the game falls. Up to 1.19.4 it also joins without noting the server, as its
  * own list does, and falls when the server offers a pack of resources. The connection waits here at the
- * making of its channel, and the note is written before it goes on. Built by build.mjs, for Java 8 and newer.
+ * making of its channel, and the note is written before it goes on.
+ *
+ * <p>Last, it lets Classic, Indev, Infdev and the first Alpha end by the cross of their window. The program
+ * that shows them there answers the cross with System.exit(1): the world is not kept, the launcher hears of a
+ * fall, and Java 8 often stands still for good, as it closes the window from the window's own thread. Here the
+ * game is ended the way a browser ended it, which keeps the world, and only then Java. Built by build.mjs,
+ * for Java 8 and newer.
  */
 public final class Patience implements ClassFileTransformer {
     private static final String REQUEST = "jdk/internal/net/http/HttpRequestBuilderImpl";
@@ -52,6 +63,11 @@ public final class Patience implements ClassFileTransformer {
     private static final String CONNECTOR = "Server Connector #".intern();
     /** A game that waits to connect and shows no loading screen for this long has none. */
     private static final long BARE = TimeUnit.SECONDS.toNanos(60);
+
+    private static final String CROSS = "net/minecraft/launchwrapper/injector/AlphaVanillaTweakInjector$1";
+    /** The game itself waits for its thread for five seconds and then keeps the world without it. */
+    private static final long LEAVING = TimeUnit.SECONDS.toMillis(15);
+    private static final AtomicBoolean LEFT = new AtomicBoolean();
 
     private final String wanted;
     private boolean changed;
@@ -70,6 +86,8 @@ public final class Patience implements ClassFileTransformer {
             for (String thread : LOADING) System.setProperty(KEY + '.' + thread, "PT15S");
             System.setProperty(KEY, "PT45S");
         }
+        // The window comes later, with the class that listens to its cross.
+        if (System.getProperty("sun.java.command", "").contains(".AlphaVanillaTweaker")) instrumentation.addTransformer(new Patience(CROSS));
         Thread watch = new Thread(() -> watch(instrumentation, limited), "forum-patience");
         watch.setDaemon(true);
         watch.start();
@@ -246,12 +264,92 @@ public final class Patience implements ClassFileTransformer {
     public byte[] transform(ClassLoader loader, String name, Class<?> known, ProtectionDomain domain, byte[] bytes) {
         if (!wanted.equals(name)) return null;
         try {
-            byte[] patched = CONNECTION.equals(name) ? connection(bytes) : patch(bytes, "duration", "Ljava/time/Duration;", Patience::limit);
+            byte[] patched = CONNECTION.equals(name) ? connection(bytes) : CROSS.equals(name) ? cross(bytes) : patch(bytes, "duration", "Ljava/time/Duration;", Patience::limit);
             changed = patched != null;
             return patched;
         } catch (IOException | RuntimeException other) {
             // Another Java, another class: the client stays as it is.
             return null;
+        }
+    }
+
+    /** System.exit of the class becomes exit of this one: the name of its only other class is changed. */
+    static byte[] cross(byte[] bytes) throws IOException {
+        byte[] system = word("java/lang/System");
+        int place = -1;
+        for (int i = 0; i + system.length <= bytes.length; i++) {
+            if (!Arrays.equals(Arrays.copyOfRange(bytes, i, i + system.length), system)) continue;
+            if (place >= 0) return null;
+            place = i;
+        }
+        if (place < 0) return null;
+        ByteArrayOutputStream patched = new ByteArrayOutputStream(bytes.length + 32);
+        patched.write(bytes, 0, place);
+        patched.write(word(Patience.class.getName().replace('.', '/')));
+        patched.write(bytes, place + system.length, bytes.length - place - system.length);
+        return patched.toByteArray();
+    }
+
+    private static byte[] word(String text) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeByte(1);
+        out.writeUTF(text);
+        return bytes.toByteArray();
+    }
+
+    /** What the cross of an old game does now. The window's thread goes on: the game needs it to close. */
+    public static void exit(int code) {
+        if (LEFT.compareAndSet(false, true)) new Thread(() -> Runtime.getRuntime().halt(Old.leave(code)), "forum-leave").start();
+    }
+
+    /** The old game in its window. Apart from the rest: only here are the windows of Java asked for. */
+    private static final class Old {
+        /** Ends the game and tells the code for Java: one that had fallen before the cross keeps its own. */
+        static int leave(int code) {
+            try {
+                Object game = null;
+                for (Frame frame : Frame.getFrames()) {
+                    if (game == null) game = applet(frame);
+                }
+                if (game == null || fallen(game)) return code;
+                Method destroy = game.getClass().getMethod("destroy");
+                Object ended = game;
+                Thread work = new Thread(() -> {
+                    try {
+                        destroy.invoke(ended);
+                    } catch (ReflectiveOperationException other) {
+                        other.printStackTrace();
+                    }
+                }, "forum-leave-game");
+                work.setDaemon(true);
+                work.start();
+                work.join(LEAVING);
+                return 0;
+            } catch (ReflectiveOperationException | InterruptedException | RuntimeException | LinkageError other) {
+                return code;
+            }
+        }
+
+        private static Object applet(Component place) {
+            if (place.getClass().getName().endsWith(".MinecraftApplet")) return place;
+            if (!(place instanceof Container)) return null;
+            for (Component inner : ((Container) place).getComponents()) {
+                Object found = applet(inner);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        /** A game that falls shows that in its window, and its thread is over. */
+        private static boolean fallen(Object game) throws ReflectiveOperationException {
+            for (Field field : game.getClass().getDeclaredFields()) {
+                if (field.getType() != Thread.class) continue;
+                field.setAccessible(true);
+                Thread thread = (Thread) field.get(game);
+                return thread != null && !thread.isAlive();
+            }
+            return false;
         }
     }
 

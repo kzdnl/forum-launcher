@@ -280,9 +280,12 @@ pub fn is_platform_id(id: &str) -> bool {
 /// makes it a title with an id, as Fabric and Quilt print mods.
 fn quoted_ref(s: &str) -> Option<(ModRef, &str)> {
     let start = s.find('\'')? + 1;
-    // «Xaero's Minimap»: a quote inside a word ends nothing.
+    // «Xaero's Minimap»: a quote inside a word ends nothing. «Create: Steam 'n' Rails» has more of
+    // them: the name goes on to the quote its id stands after.
     let ends = |i: usize| !s[i + 1..].starts_with(char::is_alphanumeric);
-    let end = s[start..].match_indices('\'').map(|(i, _)| start + i).find(|i| ends(*i))?;
+    let quotes = || s[start..].match_indices('\'').map(|(i, _)| start + i).filter(|i| ends(*i));
+    let titled = |i: &usize| s[i + 1..].strip_prefix(" (").and_then(|id| id.split_once(')')).is_some_and(|(id, _)| !id.is_empty() && !id.contains([' ', '\'']));
+    let end = quotes().find(titled).or_else(|| quotes().next())?;
     let name = s[start..end].trim();
     if name.is_empty() || name.len() > 80 {
         return None;
@@ -1161,6 +1164,14 @@ mod tests {
                 "Fabric: апостроф в названии не кончает его",
                 "\t - Mod 'Xaero's World Map' (xaeroworldmap) 1.47.0 is incompatible with any version before 26.4.0 of mod 'Xaero's Minimap' (xaerominimap), but a matching version is present: 25.3.2!",
                 vec![LoaderFinding::Incompatible { by: r("Xaero's World Map", "xaeroworldmap"), other: r("Xaero's Minimap", "xaerominimap"), instead: Some(">=26.4.0".into()) }],
+            ),
+            (
+                "Fabric: слово в кавычках внутри названия не кончает его",
+                "\t - Mod 'Create: Steam 'n' Rails' (railways) 1.6.1+fabric-mc26.4.1 requires any version between 6.0.10-3 (inclusive) and 6.0.11-0 (exclusive) of create, which is missing!\n\t - Mod 'Rails' (rails) 1.0 requires any version of mod 'Create: Steam 'n' Rails' (railways), which is missing!",
+                vec![
+                    req(r("Create: Steam 'n' Rails", "railways"), r("create", "create"), ">=6.0.10-3 <6.0.11-0", None),
+                    req(r("Rails", "rails"), r("Create: Steam 'n' Rails", "railways"), "*", None),
+                ],
             ),
             (
                 "Fabric: мод под другую версию игры",
