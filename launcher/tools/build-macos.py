@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 
 LAUNCHER = Path(__file__).resolve().parents[1]
@@ -29,6 +30,18 @@ REASONS = ("NSMicrophoneUsageDescription", "NSLocalNetworkUsageDescription", "NS
 
 def run(*args):
     subprocess.run(args, cwd=LAUNCHER, check=True)
+
+
+def make_image(*args):
+    """hdiutil now and then finds the volume it has just filled still busy, so it is asked again."""
+    for left in reversed(range(5)):
+        done = subprocess.run(("hdiutil", "create", "-ov", *args), cwd=LAUNCHER, text=True, capture_output=True)
+        if done.returncode == 0:
+            return
+        print((done.stderr or done.stdout).strip(), file=sys.stderr, flush=True)
+        if left:
+            time.sleep(15)
+    raise SystemExit("hdiutil has not made the image")
 
 
 def output(*args):
@@ -86,8 +99,7 @@ def build(dest, built):
             app = app.rename(stage / f"{name}.app")
             check_app(app, version)
             image = Path(tmp) / file
-            run("hdiutil", "create", "-quiet", "-format", "UDZO", "-fs", "HFS+", "-volname", name,
-                "-srcfolder", stage, image)
+            make_image("-format", "UDZO", "-fs", "HFS+", "-volname", name, "-srcfolder", stage, image)
             run("hdiutil", "verify", "-quiet", image)
             digest = hashlib.sha256(image.read_bytes()).hexdigest()
             image.replace(dest / file)

@@ -357,7 +357,8 @@ pub fn clear(home: &Path, program: &str, aside: &Path) -> io::Result<()> {
         return Ok(());
     }
     let program = home.join(program);
-    for file in [program.with_extension("exe.old"), program.with_extension("exe.part"), home.join("NOTICE"), home.join("LICENSE"), home.join(desktop::WEBVIEW_LOADER)] {
+    // The papers come with an update too, and with it one more of them (update.rs).
+    for file in ["LICENSE", "NOTICE", "README.md", desktop::WEBVIEW_LOADER].map(|name| home.join(name)).into_iter().chain(["exe.old", "exe.part"].map(|kind| program.with_extension(kind))) {
         let _ = fs::remove_file(file);
     }
     let _ = fs::remove_dir_all(home.join("licenses"));
@@ -412,7 +413,7 @@ mod tests {
         let (dir, aside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let home = dir.path().join(NAME);
         fs::create_dir_all(home.join("licenses")).unwrap();
-        for name in [win::PROGRAM, "NOTICE", "LICENSE", "licenses/three.txt", "mcLauncher.exe.old"] {
+        for name in [win::PROGRAM, "NOTICE", "LICENSE", "README.md", "licenses/three.txt", "mcLauncher.exe.old"] {
             fs::write(home.join(name), "x").unwrap();
         }
         clear(&home, win::PROGRAM, aside.path()).unwrap();

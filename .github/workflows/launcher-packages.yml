@@ -212,7 +212,7 @@ jobs:
         working-directory: launcher/src-tauri/gen/android
         run: |
           set -o pipefail
-          ./gradlew --console=plain testUniversalReleaseUnitTest 2>&1 | tee -a "$GITHUB_WORKSPACE/$LOG"
+          ./gradlew --console=plain testUniversalDebugUnitTest 2>&1 | tee -a "$GITHUB_WORKSPACE/$LOG"
 
       - name: Name the package
         id: pack

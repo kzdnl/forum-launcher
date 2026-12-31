@@ -215,7 +215,7 @@ mod win {
             let folder = programs.path().join(NAME);
             let fill = || {
                 fs::create_dir_all(folder.join("licenses")).unwrap();
-                for name in [PROGRAM, "forum-launcher.exe.old", "LICENSE", "licenses/three.txt"] {
+                for name in [PROGRAM, "forum-launcher.exe.old", "LICENSE", "README.md", "licenses/three.txt"] {
                     fs::write(folder.join(name), "x").unwrap();
                 }
             };
@@ -234,9 +234,9 @@ mod win {
             assert!(!folder.exists());
             letting.join().unwrap();
             fill();
-            fs::write(folder.join("моё.txt"), "x").unwrap();
+            fs::write(folder.join("mine.txt"), "x").unwrap();
             empty(&folder, 30);
-            assert_eq!(self::folder(&folder), ["моё.txt"]);
+            assert_eq!(self::folder(&folder), ["mine.txt"]);
         }
 
         #[test]
