@@ -1507,6 +1507,7 @@ async fn add_file(
     let mut paths = Vec::new();
     let mut origins = Vec::new();
     let mut asked = (String::new(), String::new());
+    let mut absent = Vec::new();
     let mut pending = vec![(resource, file)];
     while let Some((id, file)) = pending.pop() {
         let project = project_of(&file);
@@ -1602,10 +1603,11 @@ async fn add_file(
                     break;
                 }
             }
-            let found = found.ok_or_else(|| {
+            let Some(found) = found else {
                 let need = if title.is_empty() { "ещё один мод" } else { &title };
-                format!("Для «{}» нужен {need}, а версии для Minecraft {} у него нет", asked.0.rsplit('/').next().unwrap_or_default(), profile.game)
-            })?;
+                absent.push((path.clone(), format!("Для «{}» нужен {need}, а версии для Minecraft {} у него нет", asked.0.rsplit('/').next().unwrap_or_default(), profile.game)));
+                continue;
+            };
             let name = storable_name(&found.filename);
             if !seen_project(&mut names, project) || !names.insert(name.to_lowercase()) {
                 continue;
@@ -1619,6 +1621,10 @@ async fn add_file(
             ));
             paths.push(rel);
         }
+    }
+    let came: Vec<PathBuf> = paths.iter().map(|rel| tmp.path().join(rel)).collect();
+    if let Some((_, why)) = absent.into_iter().find(|(owner, _)| !spares(owner, &game.join("mods"), &profile, &came)) {
+        return Err(why.into());
     }
     commit_files(&game, tmp.path(), &paths, &asked.0)?;
     if build_part(&asked.0) {
@@ -1707,6 +1713,13 @@ fn missing(mods: &Path, p: &Profile, fresh: &[PathBuf]) -> Vec<String> {
         drop(&mut needs, &brings(jar));
     }
     needs.iter().map(|id| whole_of(id).to_owned()).collect::<BTreeSet<_>>().into_iter().collect()
+}
+/// Whether a mod runs without what its page asks for and nobody has: a page names the libraries of
+/// every loader the file is made for, and those of Quilt are no loss on Fabric. The file itself tells
+/// what it needs on this one; an old one that tells nothing is taken at the word of its page. Fabric
+/// API comes by itself after the mod.
+fn spares(owner: &Path, mods: &Path, p: &Profile, came: &[PathBuf]) -> bool {
+    about(owner).loaders.iter().any(|loader| reads(p, loader)) && missing(mods, p, came).iter().all(|id| id == "fabric-api")
 }
 /// Projects stand in the set of file names under a key no file can have.
 fn project_key(project: &str) -> String {
@@ -2543,6 +2556,18 @@ mod tests {
         let neo = "[[mods]]\nmodId=\"n\"\n[[dependencies.n]]\nmodId=\"silent\"\n[[dependencies.n]]\nmodId=\"jei\"\ntype=\"optional\"\n[[dependencies.n]]\nmodId=\"curios\"\ntype=\"required\"";
         let neo = put("n.jar", &[("META-INF/neoforge.mods.toml", neo.as_bytes())]);
         assert_eq!(missing(tmp.path(), &profile_of("1.21.1", "neoforge"), &[neo]), ["curios", "silent"]);
+
+        // A page asks for a library of Quilt; the mod runs on Fabric without it, and one that needs more does not.
+        let both = put("both.jar", &[
+            ("fabric.mod.json", br#"{"id":"both","depends":{"minecraft":"*","fabric-lifecycle-events-v1":"*"}}"#),
+            ("quilt.mod.json", br#"{"quilt_loader":{"id":"both","depends":[{"id":"quilted_fabric_api"}]}}"#),
+        ]);
+        let needy = put("needy.jar", &[("fabric.mod.json", br#"{"id":"needy","depends":{"nowhere":"*"}}"#)]);
+        let old = put("old.jar", &[("a/B.class", b"x")]);
+        let spared = |jar: &Path| spares(jar, tmp.path(), &fabric, &[jar.to_path_buf()]);
+        assert!(spared(&both));
+        assert!(!spared(&needy) && !spared(&old));
+        assert!(!spares(&both, tmp.path(), &profile_of("1.20.1", "forge"), &[both.clone()]));
     }
     #[test]
     fn build_parts_keep_their_release() {

@@ -3,6 +3,7 @@ package ru.forumminecraft.launcher
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import android.system.ErrnoException
 import android.system.Os
 import com.movtery.zalithlauncher.bridge.ZLBridge
 import java.io.File
@@ -245,6 +246,7 @@ class GameRuntime(private val context: Context, private val major: Int) {
             "-Dorg.lwjgl.system.allocator=system", "-Dglfwstub.windowWidth=$width", "-Dglfwstub.windowHeight=$height",
             "-Dglfwstub.initEgl=false", "-Dfml.earlyprogresswindow=false", "-Dlog4j2.formatMsgNoLookups=true")
         args += PhoneSetup.machine(heap)
+        calls(native, context.filesDir)?.let { args += it }
         args += PhoneSetup.properties(version, TimeZone.getDefault().id, Build.VERSION.RELEASE, names)
         val cacio = File(components, "components/" + if (legacy) "caciocavallo" else "caciocavallo17")
         val awt = cacio.listFiles().orEmpty().filter { it.extension == "jar" }.sortedBy { it.name }
@@ -291,6 +293,27 @@ class GameRuntime(private val context: Context, private val major: Int) {
         }
         android.util.Log.i("ForumGame", "Minecraft $version · Java $major · $lwjglVersion · ${width}x$height · ${heap} MB")
         return com.oracle.dalvik.VMLauncher.launchJVM(args.toTypedArray())
+    }
+
+    /**
+     * The word by which Java loads the answers to forbidden system calls (calls.c). It reads the way to an
+     * agent only up to the first «=», and the folder of an installed app has two: it goes by a link. The
+     * library is opened here first: it has to see the handlers of signals before the engine takes them away.
+     */
+    private fun calls(native: File, files: File): String? {
+        val library = File(native, "libforumcalls.so").takeIf { it.isFile } ?: return null
+        val link = File(files, library.name)
+        return try {
+            System.load(library.path)
+            link.delete()
+            Os.symlink(library.path, link.path)
+            PhoneSetup.agent(link.path)
+        } catch (_: ErrnoException) {
+            null
+        } catch (e: UnsatisfiedLinkError) {
+            android.util.Log.w("ForumGame", "The answers to the calls of the system are not connected", e)
+            null
+        }
     }
 
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }

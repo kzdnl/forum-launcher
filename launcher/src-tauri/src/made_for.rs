@@ -20,7 +20,7 @@ pub fn numbers(version: &str) -> Vec<u64> {
 /// Whether a game lies within what a mod asks for, in the words of Maven («[1.20.1,1.21)») or of
 /// Fabric («>=1.20.1 <1.21», «~1.20.1», «1.20.x»). A bare number takes its later patches along: the
 /// mods of 1.12.2 call themselves mods of 1.12.
-fn admits(range: &str, game: &str) -> bool {
+pub fn admits(range: &str, game: &str) -> bool {
     let range = range.trim();
     let own = numbers(game);
     if range.starts_with(['[', '(']) {

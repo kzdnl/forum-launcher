@@ -64,7 +64,7 @@ pub enum Crash {
 /// How the phone's side (Game.kt) begins to tell that Android closed the game for want of memory.
 #[cfg(target_os = "android")]
 pub const STARVED: &str = "Телефону не хватило памяти";
-/// And how it begins when the phone has closed the game to save its charge.
+/// And how it begins when the phone has closed the game to save its charge or for the sake of another app.
 pub const PUT_AWAY: &str = "Телефон закрыл игру сам";
 
 /// A mod the launcher itself puts into a profile: a modpack must start without it.
@@ -792,13 +792,15 @@ fn lost_library(log: &str) -> Option<Claim> {
     Some(Claim { id: id.to_owned(), name: by.clone(), by, have: String::new(), range: "*".to_owned() })
 }
 
+pub const OTHER_GAME: &str = "это мод для другой версии Minecraft";
+
 /// Why a mod could not go on, when its last words tell: it was made for another version of the game or
 /// for a newer Java.
 pub fn unsuited(log: &str) -> Option<String> {
     if let Some(java) = newer_java(log) {
         return Some(format!("собран для Java {java}, а эта версия игры запускается на более старой"));
     }
-    findings::lost_links(log).iter().any(|class| class.starts_with("net/minecraft/") || class.starts_with("com/mojang/blaze3d/")).then(|| "это мод для другой версии Minecraft".to_owned())
+    findings::lost_links(log).iter().any(|class| class.starts_with("net/minecraft/") || class.starts_with("com/mojang/blaze3d/")).then(|| OTHER_GAME.to_owned())
 }
 
 /// How many levels of the smoothing of far textures the smallest one bears. Forge and NeoForge keep to the

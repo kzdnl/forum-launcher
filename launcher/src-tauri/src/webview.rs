@@ -45,6 +45,37 @@ pub fn tell(text: &str) {
     ask(text, MB_OK | MB_ICONERROR);
 }
 
+/// With less than this free a game needs what the launcher's window holds.
+const LITTLE: u64 = 3072;
+
+/// While a game has the screen of a computer that is short of memory, the pages of the launcher give
+/// back what they can: WebView2 empties its stores and lets Windows take the rest. They go on running,
+/// only slower at the first look, and have it all again when the player comes back or the game ends.
+pub fn rest(app: &tauri::AppHandle, playing: bool) {
+    use tauri::Manager;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW as LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL as NORMAL,
+    };
+    use windows_core::Interface;
+    static RESTS: AtomicBool = AtomicBool::new(false);
+    let little = || crate::memory::free_memory_mb().is_some_and(|free| free < LITTLE);
+    let windows = app.webview_windows();
+    let away = !windows.values().any(|w| w.is_focused().unwrap_or(true));
+    let low = playing && away && (RESTS.load(Ordering::Relaxed) || little());
+    if RESTS.swap(low, Ordering::Relaxed) == low {
+        return;
+    }
+    for window in windows.values() {
+        let _ = window.with_webview(move |view| {
+            // SAFETY: called on the thread of the window with its own living controller; a WebView2
+            // before 114 does not know this interface and says so.
+            let _ = unsafe {
+                view.controller().CoreWebView2().and_then(|page| page.cast::<ICoreWebView2_19>()).and_then(|page| page.SetMemoryUsageTargetLevel(if low { LOW } else { NORMAL }))
+            };
+        });
+    }
+}
+
 fn present() -> bool {
     tauri::webview_version().is_ok()
 }

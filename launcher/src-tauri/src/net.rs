@@ -52,7 +52,8 @@ pub struct Stop {
     pub told: bool,
     /// The chosen file is made for another game: the newest version it suits and its loader.
     pub suits: Option<(String, String)>,
-    /// Whose memory was too little: «game» filled what it had, «system» had none left for it.
+    /// Whose memory was too little: «game» filled what it had, «system» had none left for it,
+    /// and «busy» stood still with its game because other programs held all there is.
     pub memory: &'static str,
     /// Where the log of a game that has fallen lies. By it the page knows such a stop, whatever its
     /// words are, and opens the window about it.

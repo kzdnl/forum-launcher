@@ -109,6 +109,18 @@ class ControlMathTest {
         assertEquals(setOf("key"), PAD_ICONS.keys.filterNot { it.startsWith("c:") }.toSet() - names)
     }
 
+    /** One letter of a path takes its numbers by so many: a sign with fewer ends the whole launcher when it is drawn. */
+    @Test
+    fun everySignCanBeDrawn() {
+        val takes = mapOf('M' to 2, 'L' to 2, 'T' to 2, 'H' to 1, 'V' to 1, 'C' to 6, 'S' to 4, 'Q' to 4, 'A' to 7, 'Z' to 0)
+        fun broken(sign: String) = androidx.core.graphics.PathParser.createNodesFromPathData(sign).filterNot { part ->
+            val by = takes.getValue(part.type.uppercaseChar())
+            if (by == 0) part.params.isEmpty() else part.params.isNotEmpty() && part.params.size % by == 0
+        }
+        assertEquals(2, broken("M14.5L17.5L3 6").size)
+        for ((name, sign) in PAD_ICONS) assertEquals(name, 0, broken(sign).size)
+    }
+
     @Test
     fun aMovedButtonStaysOnTheScreen() {
         assertEquals(-40f, ControlMath.shift(100, 50, -40f, 400))

@@ -552,15 +552,20 @@ pub fn launch(
                 }
             };
             // The log of a game that Android has closed ends in the middle of a word.
-            let starved = closed.contains(crate::crash::STARVED);
-            let crash = if starved { Crash::NoRoom } else { crate::crash::diagnose(&log).or_native(&fell) };
+            let (starved, away) = (closed.contains(crate::crash::STARVED), closed.contains(crate::crash::PUT_AWAY));
+            let crash = if starved {
+                Crash::NoRoom
+            } else if away {
+                Crash::Cut { early: false }
+            } else { crate::remedy::strangers(&dir, p, crate::crash::diagnose(&log).or_native(&fell))
+            };
             let ours = crate::crash::ours(&log);
-            if !crate::client::suspect(&crash, ours) || closed.contains(crate::crash::PUT_AWAY) {
+            if !crate::client::suspect(&crash, ours) || away {
                 cleared(began);
             }
             // As on a computer: one more start when the launcher can fix what stopped the game.
             if unplayed(started, &crash) && again(&mut job) {
-                if let Some(check) = mend(app, root, p, nick, &dir, java, &crash, ours, (&log, story), token, &mut mended, &mut how) {
+                if let Some(check) = mend(app, root, p, nick, &dir, (java, heap), &crash, ours, (&log, story), token, &mut mended, &mut how) {
                     note(&crash, &closed, None, &log, Some(&how), beside);
                     if check {
                         (plain, ready) = anew()?;
@@ -571,8 +576,8 @@ pub fn launch(
                 }
             }
             innocent(&dir, &mended);
-            let crash = if starved { crash } else { crate::remedy::named(&dir, crash, &log) };
-            let said = if starved || crash == Crash::Unknown {
+            let crash = if starved || away { crash } else { crate::remedy::named(&dir, crash, &log) };
+            let said = if starved || away || crash == Crash::Unknown {
                 format!("{}.", closed.trim_end_matches('.'))
             } else {
                 crash.explain(&closed)
@@ -710,7 +715,7 @@ pub fn launch(
             let fell = if fell.is_empty() && exit.code().is_none() { crate::ended::report_of_game(child.id(), began) } else { fell };
             let code = crate::fall::code(&exit);
             let end = crate::fall::End { code, log: &log, report: &fell, process: child.id(), ran: started.elapsed(), loading: !story.menu, root };
-            let mut crash = crate::fall::judge(crate::crash::diagnose(&log).or_native(&fell), &end);
+            let mut crash = crate::remedy::strangers(&dir, p, crate::fall::judge(crate::crash::diagnose(&log).or_native(&fell), &end));
             let fell = format!("{room}Least free memory while it ran: {least} MB\n{}{fell}", no_class(&log, &ready));
             // Windows could not load Java's own libraries: a file of it is lost or damaged.
             if matches!(code, Some(-1073741515 | -1073741701 | -1073741511 | -1073741502)) {
@@ -750,7 +755,7 @@ pub fn launch(
             }
             // A game that crashed after a while of play is not started again by itself.
             if unplayed(started, &crash) && shared.is_none() && again(&mut job) {
-                if let Some(check) = mend(app, root, p, nick, &dir, java, &crash, ours, (&log, story), token, &mut mended, &mut how) {
+                if let Some(check) = mend(app, root, p, nick, &dir, (java, share.heap), &crash, ours, (&log, story), token, &mut mended, &mut how) {
                     note(&crash, "", code, &log, Some(&how), fell);
                     if check {
                         (plain, ready) = anew()?;
@@ -766,7 +771,7 @@ pub fn launch(
             note(&crash, &said, code, &log, None, fell);
             let stop = Stop::from(said).noted().starved(&crash).fallen(&log_path);
             // A game that has hung may have been short of memory: then the player is offered more.
-            let short = if crate::memory::was_tight(&dir) { "game" } else if least < 300 { "system" } else { "" };
+            let short = if crate::memory::was_tight(&dir) { "game" } else if least < 300 { "busy" } else { "" };
             return Err(if matches!(crash, Crash::Hung { .. }) { Stop { memory: short, ..stop } } else { stop });
         }
     }
@@ -913,7 +918,7 @@ fn mend(
     p: &Profile,
     nick: &str,
     dir: &Path,
-    java: u32,
+    (java, heap): (u32, u64),
     crash: &Crash,
     ours: Option<Ours>,
     (log, story): (&str, crate::gamelog::Story),
@@ -953,7 +958,7 @@ fn mend(
         return Some(false);
     }
     if before == 0 || *crash == Crash::NoRoom {
-        let fix = match crate::memory::mend(root, dir, java, crash) {
+        let fix = match crate::memory::mend(root, dir, java, crash, heap) {
             Ok(None) => crate::crash::repair(&dir.join(".minecraft"), crash),
             fix => fix,
         };
@@ -2595,7 +2600,7 @@ mod tests {
                 break ready;
             }
             let crash = crate::crash::diagnose(&crate::crash::tail(&log));
-            let fix = crate::memory::mend(&root, &dir, crate::crash::java_major(&p.java), &crash).unwrap();
+            let fix = crate::memory::mend(&root, &dir, crate::crash::java_major(&p.java), &crash, u64::MAX).unwrap();
             match fix.or_else(|| crate::crash::repair(&game, &crash).unwrap()) {
                 Some(fix) => {
                     eprintln!("{fix}");

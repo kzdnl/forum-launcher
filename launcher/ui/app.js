@@ -165,7 +165,7 @@ function safeImage(path) {
     const url = new URL(path, SITE);
     if (
       url.origin !== SITE ||
-      !/^\/(?:proxy\/icon\/|proxy\/image\/[0-9a-f]{64}$|attachments\/\d+\/$|servers\/\d+\/icon\.png$|uploads\/|skins\/assets\/|data\/resource_icons\/|static\/reactions\/server-tags\/[a-z0-9_]+\.webp$|static\/reactions\/noto-emoji\/catalog\/emoji_u[0-9a-f_]+\.svg$|cosmetics\/assets\/|cosmetics\/models\/|static\/looks\/shots\/[a-z]+-[a-z0-9]+\.jpg$|static\/game\/items\/[a-z0-9_]+\.png$|static\/avatars\/[a-z]+\/[a-z0-9-]+\.png$|static\/looks\/scene\/[a-z-]+-card\.webp$|members\/\d+\/face\.png$|capes\/(?:texture|preview)\/[a-z0-9-]+\.png$)/.test(
+      !/^\/(?:proxy\/icon\/|proxy\/image\/[0-9a-f]{64}$|attachments\/\d+\/$|servers\/\d+\/icon\.png$|uploads\/|skins\/assets\/|data\/resource_icons\/|static\/reactions\/server-tags\/[a-z0-9_]+\.webp$|static\/reactions\/noto-emoji\/catalog\/emoji_u[0-9a-f_]+\.svg$|cosmetics\/assets\/|cosmetics\/models\/|static\/looks\/shots\/[a-z]+-[a-z0-9-]+\.jpg$|static\/looks\/visuals\/[a-z]+-[a-z0-9]+\.webp$|static\/game\/items\/[a-z0-9_]+\.png$|static\/avatars\/[a-z]+\/[a-z0-9-]+\.png$|static\/looks\/scene\/[a-z-]+-card\.webp$|members\/\d+\/face\.png$|capes\/(?:texture|preview)\/[a-z0-9-]+\.png$)/.test(
         url.pathname,
       )
     )
@@ -1836,6 +1836,7 @@ async function play(join = null, item = null, nick = s.nick, tight = false) {
   // Another window is opened by hand: one that stopped is not opened again by the launcher.
   const record = p && !beside && target?.edition !== "bedrock" ? { ...item, kind: "play", profile: p.id, title: p.name, join: target } : null;
   let over;
+  if (needs && p) memory.before(p.id).catch(() => {});
   await job(async () => {
     const look = nick === s.nick ? await window.gameLook() : await nicks.look(nick);
     if (record) rememberPending(record);
@@ -1864,6 +1865,7 @@ async function play(join = null, item = null, nick = s.nick, tight = false) {
   if (!over) return;
   const { message, err } = await over;
   gameEnds.delete(key);
+  memory.hide();
   await fallen.refresh();
   if (record) forgetPending((x) => x.kind === "play");
   if (err) {

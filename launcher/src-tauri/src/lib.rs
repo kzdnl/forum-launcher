@@ -201,6 +201,8 @@ struct Running(AppHandle);
 impl Running {
     fn start(app: &AppHandle) -> Running {
         app.state::<AppState>().running.fetch_add(1, Ordering::SeqCst);
+        #[cfg(windows)]
+        webview::rest(app, true);
         Running(app.clone())
     }
 }
@@ -209,6 +211,8 @@ impl Running {
 impl Drop for Running {
     fn drop(&mut self) {
         let last = self.0.state::<AppState>().running.fetch_sub(1, Ordering::SeqCst) == 1;
+        #[cfg(windows)]
+        webview::rest(&self.0, !last);
         if last && self.0.webview_windows().is_empty() {
             self.0.exit(0);
         }
@@ -1505,6 +1509,11 @@ pub fn run() {
     let builder = builder.on_window_event(|window, event| {
         if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
             film::shelf::fell(window.app_handle(), paths.clone());
+        }
+        #[cfg(windows)]
+        if let tauri::WindowEvent::Focused(_) = event {
+            let app = window.app_handle();
+            webview::rest(app, app.try_state::<AppState>().is_some_and(|s| s.running.load(Ordering::SeqCst) > 0));
         }
         let tauri::WindowEvent::CloseRequested { api, .. } = event else { return };
         let Some(state) = window.try_state::<AppState>() else { return };

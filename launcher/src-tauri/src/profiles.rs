@@ -299,11 +299,19 @@ pub fn age(version: &str) -> (bool, Vec<u64>) {
     let numbers = version.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).collect();
     (!version.contains('-'), numbers)
 }
+/// Forge has an installer from 1.5.2 on: its builds for older games were laid into the game's own file by hand.
+fn too_old(loader: &str, game: &str) -> bool {
+    loader == "forge" && age(game).1 < vec![1, 5, 2]
+}
 /// The loader for a profile's game: the one its authors recommend, or the newest.
 pub async fn fitting_loader(progress: &net::Progress, client: &reqwest::Client, p: &Profile, newest: bool) -> Result<String, Stop> {
     let Some(uid) = loader_uid(&p.loader) else {
         return Ok(String::new());
     };
+    if too_old(&p.loader, &p.game) {
+        let said = format!("Forge для Minecraft {} не ставится сам: установщик у него есть начиная с 1.5.2. Выберите версию новее или игру без загрузчика.", p.game);
+        return Err(Stop::new(Kind::Final, said));
+    }
     #[derive(Deserialize)]
     struct Index {
         versions: Vec<Loader>,
@@ -401,6 +409,17 @@ pub fn game_content(relative: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn forge_is_not_promised_to_games_older_than_its_installer() {
+        for game in ["1.1", "1.2.5", "1.4.7", "1.5", "1.5.1"] {
+            assert!(too_old("forge", game), "{game}");
+        }
+        for game in ["1.5.2", "1.6.4", "1.12.2", "1.21.1", "26.3", "13w16a"] {
+            assert!(!too_old("forge", game), "{game}");
+        }
+        assert!(!too_old("fabric", "1.3.2"));
+    }
 
     #[test]
     fn the_newest_release_of_a_loader_goes_first() {

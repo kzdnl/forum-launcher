@@ -74,8 +74,8 @@ class EngineTest {
         val source = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "android-runtime") }.first { File(it, "prepare.py").isFile }
         val parts = source.listFiles { file -> file.isFile }!!.sortedBy { it.name }.joinToString("") { it.readText().replace("\r\n", "\n") }
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest(parts.toByteArray()).joinToString("") { "%02x".format(it) }
-        assertEquals("android-runtime has changed: give GameRuntime.COMPONENTS a new name and write the new digest here",
-            "components-sdl343-r6" to "bacb267d0a0c9c1dc78874bb53a450b720e2a5d2b1d32d27616d3a061b03efef", GameRuntime.COMPONENTS to digest)
+        assertEquals("android-runtime has changed: write the new digest here, and give GameRuntime.COMPONENTS a new name when what is unpacked has changed",
+            "components-sdl343-r6" to "580a5a3f8b98ffe9993fe5c78a23faa3bbabc4f1ef97aab762530db84dd80ebc", GameRuntime.COMPONENTS to digest)
     }
 
     /** The name is written into the finished engine by prepare.py, and Sodium stops the game at the sight of the usual one. */
@@ -90,6 +90,13 @@ class EngineTest {
     }
 
     /** GL4ES that is told to take EGL from GL4ES calls an address of nothing: no game of Java 8 opened until 1.2.3. */
+    @Test
+    fun javaIsGivenAWayWithoutSigns() {
+        assertEquals("-agentpath:/data/user/0/app/files/libforumcalls.so", PhoneSetup.agent("/data/user/0/app/files/libforumcalls.so"))
+        // The folder of an installed app: Java would look for «/data/app/~~iOJX».
+        assertNull(PhoneSetup.agent("/data/app/~~iOJX==/app-NJdF==/lib/arm64/libforumcalls.so"))
+    }
+
     @Test
     fun noRendererLooksForTheDriverInsideItself() {
         val old = PhoneSetup.renderer(8)

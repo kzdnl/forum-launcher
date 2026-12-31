@@ -12,17 +12,20 @@ const memory = (() => {
   // Whether the disk can hold the memory of this profile, and the player has not said no.
   const disk = (m) => !!m.disk && !m.disk.hinder && m.disk.way !== "never";
   const given = (m) => m.heap ?? m.auto;
+  // What the next start gets: where other programs have left little, less than the profile's own.
+  const gets = (m, heap) => (m.heap == null && heap === m.auto && !m.start.disk ? m.start.heap : heap);
 
   // What the system holds already, the game and what stays.
   function bar(m, heap) {
     const busy = m.total - m.free;
     // Past what is free a game either takes the rest from the disk or has too little.
     const lent = m.start.disk || (heap > (m.total * 3) / 4 && disk(m));
-    const here = Math.min(heap, m.free);
+    const real = gets(m, heap);
+    const here = Math.min(real, m.free);
     const parts = [
       ["rest", phone() ? "System and apps" : "System and programs", busy],
       [lent ? "disk" : "profiles", lent ? "The game, memory from the disk" : "Game", lent ? heap : here],
-      ["short", phone() ? "Will crowd out apps" : "Will crowd out programs", lent ? 0 : heap - here],
+      ["short", phone() ? "Will crowd out apps" : "Will crowd out programs", lent ? 0 : real - here],
       ["free", "Free", m.free - here],
     ].filter((x) => x[2] > 0);
     return `<div class="space-bar" aria-hidden="true">${parts.map(([k, , v]) => `<span class="space-seg ${k}" data-css="flex-grow:${v}"></span>`).join("")}</div>
@@ -32,6 +35,8 @@ const memory = (() => {
     const lent = m.start.disk || disk(m);
     if (heap > m.safe && !lent)
       return ["warn", `It is not worth giving more than ${gb(m.safe)}: ${phone() ? "Android will close the game when no memory is left for other apps" : "too little will be left for the system and other programs, and everything will begin to lag"}.`];
+    if (gets(m, heap) < heap)
+      return ["warn", `${gb(m.free)} is free, so the game will get ${gb(gets(m, heap))} instead of ${gb(heap)}. Close the browser and other programs, and it will have more memory.`];
     if (m.past?.tight) return ["warn", `Last time the game was short of room: it took ${gb(m.past.used)}.`];
     const about = m.mods ? `Modpacks of ${plural(m.mods, ["mod","mods","mods"])} usually need ${gb(m.need)}` : `${gb(m.need)} is enough for a game without mods`;
     const least = m.auto < m.need ? `, but only ${gb(m.auto)} can be given here without harm to the system` : "";
@@ -93,7 +98,7 @@ const memory = (() => {
       $("#mem-out").textContent = gb(heap);
       range.setAttribute("aria-valuetext", gb(heap));
       $(".mem-bar", box).innerHTML = bar(m, heap);
-      const [tone, said] = note({ ...m, past: null }, heap);
+      const [tone, said] = note({ ...m, heap, past: null }, heap);
       $("#mem-note").className = `mem-note ${tone}`;
       $("#mem-note").textContent = said;
     });
@@ -140,23 +145,41 @@ const memory = (() => {
     const m = await state(id);
     const box = $("#short");
     if (seq !== s.dialogSeq || !box) return;
-    const list = offers(m, id, why, (word) => `${word} and play`);
+    // A game that stood still while the computer had nothing left: memory from the disk is what it waited for.
+    const list =
+      why === "busy"
+        ? row("Close the browser and other programs", `While the game ran, the free memory was used up and Windows kept moving it to the disk. Now ${gb(m.free)} is free.`, "")
+        : offers(m, id, why, (word) => `${word} and play`);
     box.innerHTML = `${list}<div class="actions">${button("open", id, icon("memory") + "Memory of the game")}</div>`;
     box.hidden = false;
-    if (list) $("[data-action=repair-and-play]")?.classList.remove("primary");
+    if (list && why !== "busy") $("[data-action=repair-and-play]")?.classList.remove("primary");
   }
 
-  // A game that ended well but had it tight says so once for each size of its memory.
   const quiet = () => saved("memory-quiet") || {};
+  const card = (id, title, text, later, value, list = "") => {
+    const box = $("#advice");
+    box.innerHTML = `<span class="resume-icon">${icon("memory")}</span><div><strong>${title}</strong><small>${text}</small></div><button type="button" class="icon-btn" data-mem="later" data-id="${e(later)}" data-value="${value}" aria-label="Not now" title="Not now">${icon("close")}</button><div class="resume-actions">${list}${button("open", id, "Set up")}</div>`;
+    box.hidden = false;
+  };
+  const named = (id) => e(s.profiles.find((p) => p.id === id)?.name || "Minecraft");
+  // Other programs have left the game less than it takes: said while it loads and they can still be closed.
+  async function before(id) {
+    if (phone() || s.games.length) return;
+    const m = await state(id);
+    const wants = m.heap ?? m.start.heap;
+    const later = `${id}:free`;
+    if (!$("#advice") || m.start.disk || m.free >= wants || quiet()[later] === given(m)) return;
+    card(id, `Only ${gb(m.free)} of memory is free`, `Close the browser and other programs while “${named(id)}” is loading, so that the game does not hang.`, later, given(m));
+  }
+  // A game that ended well but had it tight says so once for each size of its memory. One that had
+  // only a part of it gets the rest with the next start by itself.
   async function after(id) {
     const m = await state(id);
     const box = $("#advice");
-    if (!box || !m.past?.tight || quiet()[id] === given(m) || s.games.length) return;
+    if (!box || !m.past?.tight || m.past.of || quiet()[id] === given(m) || s.games.length) return;
     const list = m.more ? button("give", id, `Give ${gb(m.more)}`, "primary", m.more) : disk(m) && m.disk.way !== "always" ? button("disk", id, "Take memory from the disk", "primary", "always") : m.lent ? button("settings", id, "Extend memory", "primary") : "";
     if (!list) return;
-    const name = s.profiles.find((p) => p.id === id)?.name || "Minecraft";
-    box.innerHTML = `<span class="resume-icon">${icon("memory")}</span><div><strong>“${e(name)}” is short of memory</strong><small>The game took ${gb(m.past.used)} of ${gb(given(m))}: this brings pauses and crashes.</small></div><button type="button" class="icon-btn" data-mem="later" data-id="${e(id)}" data-value="${given(m)}" aria-label="Not now" title="Not now">${icon("close")}</button><div class="resume-actions">${list}${button("open", id, "Set up")}</div>`;
-    box.hidden = false;
+    card(id, `“${named(id)}” is short of memory`, `The game took ${gb(m.past.used)} of ${gb(given(m))}: this brings pauses and crashes.`, id, given(m), list);
   }
   const hide = () => {
     const box = $("#advice");
@@ -175,13 +198,13 @@ const memory = (() => {
   async function act(b) {
     const { mem, id, value } = b.dataset;
     const falls = !!b.closest("#short");
-    const card = !!b.closest("#advice");
+    const advice = !!b.closest("#advice");
     if (mem === "later") store("memory-quiet", { ...quiet(), [id]: Number(value) });
-    if (card) hide();
+    if (advice) hide();
     if (mem === "open") return open(id);
     if (mem === "page" || mem === "settings") return more(id, mem === "page");
     if (mem === "auto") return save(id, { auto: true });
-    if (mem === "give" || mem === "disk-play" || (mem === "disk" && card)) {
+    if (mem === "give" || mem === "disk-play" || (mem === "disk" && advice)) {
       const m = await keep(id, mem === "give" ? { heap: Number(value) } : { disk: value });
       if (falls) return playAgain();
       return toast(m.start.disk ? "From the next launch the memory of the game is taken from the disk" : `From the next launch the game has ${gb(given(m))} of memory`);
@@ -193,5 +216,5 @@ const memory = (() => {
     if (b) act(b).catch(failure);
   });
 
-  return { open, state, fell, after, hide, disk };
+  return { open, state, fell, before, after, hide, disk };
 })();

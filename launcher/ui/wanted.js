@@ -194,20 +194,27 @@ const wanted = (() => {
       reader.readAsDataURL(part);
     });
 
-  async function done() {
-    const { then, name } = now;
+  /** The window has done its work, and nothing looks after it any more. */
+  function leave() {
+    const mine = now;
+    clearTimeout(mine.timer);
     now = null;
     close();
+    return mine;
+  }
+  async function done() {
+    const { then, name } = leave();
     toast(then ? "Все файлы на месте, запускаем игру" : `Все файлы сборки «${name}» на месте`);
     if (then) await then();
     else if (!phone()) bringToFront();
   }
   async function without() {
-    const { then, profile } = now;
-    await invoke("wanted_skip", { profile });
-    now = null;
-    close();
-    if (then) await then();
+    const mine = now;
+    await invoke("wanted_skip", { profile: mine.profile });
+    // While it was being written down, the last file may have come and the game be started by that.
+    if (now !== mine) return;
+    leave();
+    if (mine.then) await mine.then();
   }
 
   document.addEventListener("click", (ev) => {

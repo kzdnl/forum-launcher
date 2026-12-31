@@ -87,7 +87,7 @@ val python = if (Os.isFamily(Os.FAMILY_WINDOWS)) "python" else "python3"
 val engineScript = rootProject.file("../../../android-runtime/prepare.py")
 val engineOutput = layout.buildDirectory.dir("generated/forumEngine")
 val prepareForumEngine = tasks.register<Exec>("prepareForumEngine") {
-    inputs.files(engineScript, engineScript.resolveSibling("java.c"))
+    inputs.files(engineScript, engineScript.resolveSibling("java.c"), engineScript.resolveSibling("calls.c"), engineScript.resolveSibling("desktop.c"))
     outputs.dir(engineOutput)
     val ndk = providers.environmentVariable("NDK_HOME").orElse(
         androidComponents.sdkComponents.ndkDirectory.map { it.asFile.absolutePath }

@@ -5,7 +5,7 @@
 use crate::{
     crash::Crash,
     findings::{self, FrameCulprit},
-    install,
+    install, made_for,
     net::{self, Progress},
     profiles::{self, Profile},
 };
@@ -297,6 +297,26 @@ pub fn named(dir: &Path, crash: Crash, log: &str) -> Crash {
         Some(why) => Crash::Misfits(ids.into_iter().map(|name| crate::crash::Misfit { name, why: why.clone() }).collect()),
         None => Crash::Suspected(ids),
     }
+}
+
+/// The same crash with the mods that Forge before 1.13 could not have read: it stops over them without a
+/// word about whose fault that is, while newer loaders name them. Such a mod has a description only for
+/// those newer loaders. Mods the game has run with before are not to blame.
+pub fn strangers(dir: &Path, p: &Profile, crash: Crash) -> Crash {
+    let silent = matches!(crash, Crash::Unknown | Crash::NewerJava(_)) && p.loader == "forge";
+    if !silent || made_for::numbers(&p.game) >= made_for::numbers("1.13") || unchanged(dir, p) {
+        return crash;
+    }
+    let newer = |jar: &Jar| {
+        let about = &jar.about;
+        !about.loaders.is_empty() && !about.games.iter().any(|(_, range)| made_for::admits(range, &p.game)) && !install::holds(&jar.path, "mcmod.info")
+    };
+    let list: Vec<_> = shelf(dir)
+        .iter()
+        .filter(|jar| !jar.ours() && newer(jar))
+        .map(|jar| crate::crash::Misfit { name: jar.about.ids.iter().min().unwrap_or(&jar.file).clone(), why: crate::crash::OTHER_GAME.to_owned() })
+        .collect();
+    if list.is_empty() { crash } else { Crash::Misfits(list) }
 }
 
 /// The ids of what the loader has named by the file.
@@ -631,6 +651,46 @@ mod tests {
         assert_eq!(why(named(&dir, Crash::Unknown, &old)), ["crows: это мод для другой версии Minecraft"]);
         let newer = "java.lang.RuntimeException: x\nCaused by: java.lang.UnsupportedClassVersionError: com/nest/api/Nest has been compiled by a more recent version of the Java Runtime (class file version 69.0)";
         assert_eq!(why(named(&dir, Crash::NewerJava(25), newer)), ["nests: собран для Java 25, а эта версия игры запускается на более старой"]);
+    }
+
+    // A player had put three mods for 1.20.1 into a build of 1.12.2, and Forge said only
+    // «ClassNotFoundException: org.spongepowered.asm.launch.MixinTweaker».
+    #[test]
+    fn an_old_forge_is_told_which_mods_are_for_a_newer_game() {
+        let home = tempfile::tempdir().unwrap();
+        let dir = home.path();
+        let mods = dir.join(".minecraft").join("mods");
+        fs::create_dir_all(&mods).unwrap();
+        let put = |file: &str, parts: &[(&str, &str)]| {
+            let mut zip = zip::ZipWriter::new(fs::File::create(mods.join(file)).unwrap());
+            for (name, text) in parts {
+                zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+                zip.write_all(text.as_bytes()).unwrap();
+            }
+            zip.finish().unwrap();
+        };
+        let toml = |id: &str, game: &str| format!("[[mods]]\nmodId=\"{id}\"\n[[dependencies.{id}]]\nmodId=\"minecraft\"\nmandatory=true\nversionRange=\"{game}\"\n");
+        let old = "[{\"modid\":\"jei\",\"mcversion\":\"1.12\"}]";
+        put("jei_1.12.2.jar", &[("mcmod.info", old)]);
+        put("core.jar", &[("META-INF/MANIFEST.MF", "FMLCorePlugin: a.B\n")]);
+        put("both.jar", &[("mcmod.info", old), ("META-INF/mods.toml", &toml("both", "[1.16,)"))]);
+        put("wide.jar", &[("META-INF/mods.toml", &toml("wide", "[1.12,)"))]);
+        let old_forge = profiles::new_profile("Сборка", "1.12.2", "forge", "").unwrap();
+        assert_eq!(strangers(dir, &old_forge, Crash::Unknown), Crash::Unknown);
+        put("ParCool-1.20.1.jar", &[("META-INF/mods.toml", &toml("parcool", "[1.20.1,1.21)"))]);
+        put("zoom.jar", &[("fabric.mod.json", "{\"id\":\"zoom\",\"depends\":{\"minecraft\":\"1.20.x\"}}")]);
+        let named = |crash: Crash| match crash {
+            Crash::Misfits(list) => list.into_iter().map(|m| m.name).collect::<Vec<_>>(),
+            other => panic!("{other:?}"),
+        };
+        let mut found = named(strangers(dir, &old_forge, Crash::Unknown));
+        found.sort();
+        assert_eq!(found, ["parcool", "zoom"]);
+        assert_eq!(named(strangers(dir, &old_forge, Crash::NewerJava(17))).len(), 2);
+        // Another cause has been named, or the loader tells such mods itself.
+        assert_eq!(strangers(dir, &old_forge, Crash::NoRoom), Crash::NoRoom);
+        let newer = profiles::new_profile("Сборка", "1.16.5", "forge", "").unwrap();
+        assert_eq!(strangers(dir, &newer, Crash::Unknown), Crash::Unknown);
     }
 
     #[test]

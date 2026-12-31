@@ -127,13 +127,33 @@ fn usual(profile: &Path) -> u64 {
     if cfg!(target_os = "android") { mobile_heap_mb(total, mods) } else { heap_mb(total, mods) }
 }
 
+/// What a game takes past Java's heap: its code, the textures and the driver.
+#[cfg(any(desktop, test))]
+const NATIVE: u64 = 1536;
+
+/// The heap that what is free can hold. Java fills all it is given before it sweeps, and a computer
+/// with 8 GB whose programs keep six then moves the game out to the page file and back: its window
+/// stands still until Windows is asked to close it. Eight of nine such ends were on computers with
+/// one to two and a half gigabytes free. The game still gets three fifths of what so many mods usually
+/// need, and half as much again as it filled the last time where that is more: a game that only stood
+/// in its menu fills little and says nothing of its worlds. One that was short of its memory gets all.
+#[cfg(any(desktop, test))]
+fn heap_free(heap: u64, need: u64, past: Option<Past>, total: u64, free: Option<u64>) -> u64 {
+    let Some(free) = free else { return heap };
+    // Programs that nobody looks at give back a part of theirs, an estimated quarter, without being missed.
+    let fits = (free + total.saturating_sub(free) / 4).saturating_sub(NATIVE);
+    let least = match past {
+        Some(past) if past.tight => return heap,
+        past => (need * 3 / 5).max(past.map_or(0, |p| p.used * 3 / 2)),
+    };
+    heap.min(fits.max(least).max(1024))
+}
+
 /// The heap of one more game next to an open one: as much as the profile has where so much is
 /// free. The error says how many megabytes must be free: with less the pack would not start, or
 /// would push both games out to the disk. A player who wants it all the same gets the least.
 #[cfg(any(desktop, test))]
 fn heap_beside(heap: u64, free: Option<u64>, tight: bool) -> std::result::Result<u64, u64> {
-    // The game takes memory past Java's heap as well.
-    const NATIVE: u64 = 1536;
     let least = (heap * 3 / 5).max(1024).min(heap);
     match free {
         Some(free) if free < least + NATIVE && !tight => Err(least + NATIVE),
@@ -171,12 +191,14 @@ struct Kept {
 pub struct Past {
     used: u64,
     tight: bool,
+    /// The heap it had, where that was less than the profile's own.
+    of: Option<u64>,
 }
 
 impl Kept {
     fn of(text: &str) -> Self {
         let mut kept = Kept::default();
-        let mut tight = false;
+        let (mut tight, mut of) = (false, None);
         for word in text.split_whitespace() {
             match word {
                 "disk" => kept.disk = Some(true),
@@ -184,12 +206,13 @@ impl Kept {
                 "refused" => kept.refused = true,
                 "tight" => tight = true,
                 _ => match word.strip_prefix("used=") {
-                    Some(used) => kept.past = used.parse().ok().map(|used| Past { used, tight: false }),
+                    Some(used) => kept.past = used.parse().ok().map(|used| Past { used, tight: false, of: None }),
+                    None if word.starts_with("of=") => of = word[3..].parse().ok(),
                     None => kept.heap = word.parse().ok().filter(|&mb| mb >= 512).or(kept.heap),
                 },
             }
         }
-        kept.past = kept.past.map(|p| Past { tight, ..p });
+        kept.past = kept.past.map(|p| Past { tight, of, ..p });
         kept
     }
 
@@ -199,6 +222,7 @@ impl Kept {
         words.extend(self.refused.then(|| "refused".to_owned()));
         words.extend(self.past.map(|p| format!("used={}", p.used)));
         words.extend(self.past.filter(|p| p.tight).map(|_| "tight".to_owned()));
+        words.extend(self.past.and_then(|p| p.of).map(|of| format!("of={of}")));
         words.join(" ")
     }
 
@@ -293,6 +317,8 @@ pub struct Share {
 #[derive(Clone, Copy)]
 struct Room {
     total: u64,
+    /// What so many mods usually fill.
+    need: u64,
     free: Option<u64>,
     /// What Windows promises still, with what its page file can grow by.
     left: Option<u64>,
@@ -310,7 +336,13 @@ fn divide(heap: u64, kept: &Kept, room: Room) -> std::result::Result<Share, u64>
     if room.disk && kept.disk == Some(true) {
         return Ok(Share { heap, disk: true });
     }
-    let heap = if room.beside { heap_beside(heap, room.free, room.tight)? } else { heap };
+    let heap = if room.beside {
+        heap_beside(heap, room.free, room.tight)?
+    } else if kept.heap.is_none() {
+        heap_free(heap, room.need, kept.past, room.total, room.free)
+    } else {
+        heap
+    };
     let promised = heap_promised(heap, room.left);
     let short = promised < heap || kept.refused || heap > room.total * 3 / 4 || room.beside && room.tight;
     let disk = short && room.disk && kept.disk != Some(false);
@@ -330,10 +362,11 @@ pub struct Start {
 }
 
 #[cfg(desktop)]
-fn room(root: &Path, heap: u64, start: Start) -> Room {
+fn room(root: &Path, heap: u64, need: u64, start: Start) -> Room {
     let total = total_memory_mb().unwrap_or(8192);
     Room {
         total,
+        need,
         free: free_memory_mb(),
         #[cfg(windows)]
         left: promised_mb().map(|(left, paging)| left + crate::paging::growth(paging, total)),
@@ -351,7 +384,8 @@ fn room(root: &Path, heap: u64, start: Start) -> Room {
 pub fn share(root: &Path, profile: &Path, start: Start) -> std::result::Result<Share, crate::net::Stop> {
     let kept = Kept::read(profile);
     let heap = kept.heap.unwrap_or_else(|| usual(profile));
-    let room = room(root, heap, start);
+    let total = total_memory_mb().unwrap_or(8192);
+    let room = room(root, heap, need_mb(total, enabled_mods(&profile.join(".minecraft"))), start);
     divide(heap, &kept, room).map_err(|least| {
         let said = format!("Для ещё одной игры мало свободной памяти: этой сборке нужно {} ГБ, а свободно {} ГБ.", gb(least), gb(room.free.unwrap_or_default()));
         crate::net::Stop::new(crate::net::Kind::Crowded, said)
@@ -423,23 +457,26 @@ fn lesson(diary: &str, heap: u64) -> Option<Past> {
     let used = left[left.len() / 5];
     if full >= 3 {
         // It has left its world for want of memory, and is small again: what it took is the most of it.
-        return Some(Past { used: most.unwrap_or(used), tight: true });
+        return Some(Past { used: most.unwrap_or(used), tight: true, of: None });
     }
-    Some(Past { used, tight: used * 100 > heap * 85 })
+    Some(Past { used, tight: used * 100 > heap * 85, of: None })
 }
 
 /// Reads the diary of a game that has ended.
 pub fn learn(profile: &Path, heap: u64) {
     let diary = crate::crash::tail(&profile.join(DIARY));
     let Some(past) = lesson(&diary, heap) else { return };
-    let kept = Kept { past: Some(past), ..Kept::read(profile) };
+    let mut kept = Kept::read(profile);
+    let own = kept.heap.unwrap_or_else(|| usual(profile));
+    kept.past = Some(Past { of: (heap < own).then_some(heap), ..past });
     let _ = kept.write(profile);
 }
 
-/// Whether the last game of a profile was short of its memory.
+/// Whether the last game of a profile was short of all the memory that the profile has. One that got
+/// a part of it gets the rest with the next start by itself.
 #[cfg(desktop)]
 pub fn was_tight(profile: &Path) -> bool {
-    Kept::read(profile).past.is_some_and(|past| past.tight)
+    Kept::read(profile).past.is_some_and(|past| past.tight && past.of.is_none())
 }
 
 /* ——— More, or from elsewhere ——— */
@@ -474,12 +511,17 @@ fn disk_takes(root: &Path, kept: &Kept, java: u32, heap: u64) -> bool {
 }
 
 /// Changes the memory of a profile whose game has just fallen for want of it, and says what has
-/// been done; None when there is nothing left to change.
-pub fn mend(root: &Path, profile: &Path, java: u32, crash: &Crash) -> io::Result<Option<&'static str>> {
+/// been done; None when there is nothing left to change. `given` is the heap that game had.
+pub fn mend(root: &Path, profile: &Path, java: u32, crash: &Crash, given: u64) -> io::Result<Option<&'static str>> {
     let mut kept = Kept::read(profile);
     let now = kept.heap.unwrap_or_else(|| usual(profile));
     let total = total_memory_mb().unwrap_or(8192);
     let said = match crash {
+        // It had only what was free at its start: the next one gets all that the profile has.
+        Crash::OutOfMemory if given < now && !kept.past.is_some_and(|p| p.tight) => {
+            kept.past = Some(Past { used: given, tight: true, of: Some(given) });
+            "Игре не хватило памяти — запускаем с увеличенной памятью"
+        }
         Crash::OutOfMemory => {
             let Some(next) = step(now, most(total, disk_takes(root, &kept, java, total))) else { return Ok(None) };
             kept.heap = Some(next);
@@ -593,7 +635,7 @@ fn look(root: &Path, profile: &Path, java: u32) -> Memory {
         safe: if android { total * 34 / 100 } else { total * 2 / 3 },
         more: step(now, most),
         #[cfg(desktop)]
-        start: divide(now, &kept, room(root, now, Start { java, beside: false, tight: false, disk: true })).unwrap_or(Share { heap: now, disk: false }),
+        start: divide(now, &kept, room(root, now, need_mb(total, mods), Start { java, beside: false, tight: false, disk: true })).unwrap_or(Share { heap: now, disk: false }),
         #[cfg(target_os = "android")]
         start: Share { heap: now, disk: false },
         past: kept.past,
@@ -711,6 +753,20 @@ mod tests {
         assert_eq!(heap_promised(10240, Some(4000)), 6144);
         assert_eq!(heap_promised(1024, Some(500)), 1024);
         assert_eq!(heap_promised(4096, None), 4096);
+        // The first game: as it was with enough free, less where the computer is full, never under what
+        // the pack needs (the records of players' computers of 30.12.2026).
+        assert_eq!(heap_free(4096, 4096, None, 16128, Some(8240)), 4096);
+        assert_eq!(heap_free(5632, 5632, None, 15571, Some(3506)), 4986);
+        assert_eq!(heap_free(2704, 2704, None, 8028, Some(1138)), 1622);
+        assert_eq!(heap_free(2704, 2704, None, 7578, Some(1719)), 1647);
+        assert_eq!(heap_free(5362, 6000, None, 8043, Some(2439)), 3600);
+        assert_eq!(heap_free(5362, 10240, None, 8043, Some(2439)), 5362);
+        let past = |used, tight| Some(Past { used, tight, of: None });
+        assert_eq!(heap_free(5362, 6000, past(104, false), 8043, Some(2439)), 3600);
+        assert_eq!(heap_free(5362, 6000, past(3000, false), 8043, Some(2439)), 4500);
+        assert_eq!(heap_free(5362, 6000, past(5000, true), 8043, Some(2439)), 5362);
+        assert_eq!(heap_free(2048, 2048, None, 8043, Some(500)), 1228);
+        assert_eq!(heap_free(4096, 4096, None, 8043, None), 4096);
         // A phone keeps two thirds of its memory for the system and the driver.
         assert_eq!(mobile_heap_mb(Some(3700), 0), 1258);
         assert_eq!(mobile_heap_mb(Some(7680), 0), 1280);
@@ -726,12 +782,15 @@ mod tests {
         assert_eq!(Kept::of("4500\r\n").heap, Some(4500));
         assert_eq!(Kept::of("12").heap, None);
         assert_eq!(Kept::of("что-то ещё"), Kept::default());
-        let all = Kept { heap: Some(6144), disk: Some(true), refused: true, past: Some(Past { used: 3120, tight: true }) };
+        let all = Kept { heap: Some(6144), disk: Some(true), refused: true, past: Some(Past { used: 3120, tight: true, of: None }) };
         assert_eq!(all.text(), "6144 disk refused used=3120 tight");
         assert_eq!(Kept::of(&all.text()), all);
         let dir = tempfile::tempdir().unwrap();
         all.write(dir.path()).unwrap();
         assert_eq!((Kept::read(dir.path()), heap(dir.path())), (all, 6144));
+        let part = Kept { past: Some(Past { used: 1200, tight: false, of: Some(1622) }), ..Kept::default() };
+        assert_eq!(part.text(), "used=1200 of=1622");
+        assert_eq!(Kept::of(&part.text()), part);
         // Nothing to keep leaves no file, also when there was none.
         Kept::default().write(dir.path()).unwrap();
         Kept::default().write(dir.path()).unwrap();
@@ -740,7 +799,7 @@ mod tests {
 
     #[test]
     fn takes_the_memory_from_the_disk_only_when_windows_cannot_give_it() {
-        let room = Room { total: 8192, free: Some(5000), left: Some(12_000), disk: true, beside: false, tight: false };
+        let room = Room { total: 8192, need: 4096, free: Some(5000), left: Some(12_000), disk: true, beside: false, tight: false };
         let auto = Kept::default();
         let of = |heap, kept: &Kept, room| divide(heap, kept, room).unwrap();
         assert_eq!(of(4096, &auto, room), Share { heap: 4096, disk: false });
@@ -752,12 +811,16 @@ mod tests {
         // A game was refused its memory, the player always wants the disk, the heap is larger than the computer.
         assert!(of(4096, &Kept { refused: true, ..auto.clone() }, room).disk);
         assert!(of(4096, &Kept { disk: Some(true), ..auto.clone() }, room).disk);
-        assert_eq!(of(8000, &auto, room), Share { heap: 8000, disk: true });
+        assert_eq!(of(8000, &Kept { heap: Some(8000), ..auto.clone() }, room), Share { heap: 8000, disk: true });
         // One more game: the question first, then both, with the disk behind them.
         let second = Room { beside: true, free: Some(2000), ..room };
         assert_eq!(divide(4096, &auto, second), Err(3993));
         assert_eq!(of(4096, &auto, Room { tight: true, ..second }), Share { heap: 2457, disk: true });
         assert_eq!(of(4096, &Kept { disk: Some(true), ..auto.clone() }, second), Share { heap: 4096, disk: true });
+        // The first game takes what is free, and what the pack needs at least; the player's own word stands.
+        let little = Room { free: Some(1200), ..room };
+        assert_eq!(of(4096, &auto, little), Share { heap: 2457, disk: false });
+        assert_eq!(of(4096, &Kept { heap: Some(4096), ..auto.clone() }, little), Share { heap: 4096, disk: false });
         // The disk itself says no.
         assert_eq!(hinder(8, 4096, Some(100_000)), Some(Hinder::Java));
         assert_eq!(hinder(17, 4096, Some(5000)), Some(Hinder::Room));
@@ -773,7 +836,7 @@ mod tests {
         let put = |text: &str| fs::write(dir.join(KEPT), text).unwrap();
         let kept = || fs::read_to_string(dir.join(KEPT)).unwrap();
         // Java 8 knows no disk: only the size changes.
-        let mend = |java, crash: Crash| mend(root.path(), &dir, java, &crash).unwrap();
+        let mend = |java, crash: Crash| mend(root.path(), &dir, java, &crash, u64::MAX).unwrap();
         if total_memory_mb().is_some_and(|t| t * 3 / 4 >= 4500) {
             put("3000");
             assert!(mend(8, Crash::OutOfMemory).is_some());
@@ -796,6 +859,18 @@ mod tests {
             mend(17, Crash::NoRoom);
             assert_eq!(kept(), "2000 nodisk");
         }
+        // A game that had only what was free gets all of its memory first, and more than that after it.
+        fs::remove_file(dir.join(KEPT)).unwrap();
+        let own = heap(&dir);
+        let again = || super::mend(root.path(), &dir, 8, &Crash::OutOfMemory, 1100).unwrap();
+        if own > 1100 {
+            assert!(again().is_some());
+            assert_eq!(kept(), "used=1100 tight of=1100");
+            assert!(!was_tight(&dir) && heap(&dir) == own);
+            if total_memory_mb().is_some_and(|t| t * 3 / 4 >= own + 256) {
+                assert!(again().is_some() && heap(&dir) > own);
+            }
+        }
         assert_eq!((step(4096, 8192), step(6000, 6144), step(6144, 6144)), (Some(6144), None, None));
     }
 
@@ -803,16 +878,16 @@ mod tests {
     fn reads_in_javas_diary_whether_the_game_had_room() {
         let line = |after: u64| format!("[60.1s] GC(7) Pause Young (Normal) (G1 Evacuation Pause) 3000M->{after}M(4096M) 9.1ms\n");
         let calm: String = (0..30).map(|n| line(1500 + n * 10)).collect();
-        assert_eq!(lesson(&calm, 4096), Some(Past { used: 1640, tight: false }));
+        assert_eq!(lesson(&calm, 4096), Some(Past { used: 1640, tight: false, of: None }));
         let full: String = (0..30).map(|_| line(3700)).collect();
-        assert_eq!(lesson(&full, 4096), Some(Past { used: 3700, tight: true }));
+        assert_eq!(lesson(&full, 4096), Some(Past { used: 3700, tight: true, of: None }));
         // Sweeps of everything are a sign as well, but for those the game asks for when a world is left.
         let sweep = |why| format!("[90.0s] GC(9) Pause Full ({why}) 4090M->1500M(4096M) 900.0ms\n");
         assert!(lesson(&(calm.clone() + &sweep("G1 Compaction Pause").repeat(3)), 4096).unwrap().tight);
         assert!(!lesson(&(calm.clone() + &sweep("System.gc()").repeat(5)), 4096).unwrap().tight);
         // The game went back to its menu without the world that had taken all the memory.
         let freed = line(3100) + &sweep("G1 Compaction Pause").repeat(3) + &line(270).repeat(30);
-        assert_eq!(lesson(&freed, 4096), Some(Past { used: 3100, tight: true }));
+        assert_eq!(lesson(&freed, 4096), Some(Past { used: 3100, tight: true, of: None }));
         // A game that ended while it loaded says nothing.
         assert_eq!(lesson(&line(1500).repeat(5), 4096), None);
         assert_eq!(lesson("", 4096), None);
@@ -827,6 +902,9 @@ mod tests {
         fs::write(dir.path().join(KEPT), "4096").unwrap();
         learn(dir.path(), 4096);
         assert_eq!(fs::read_to_string(dir.path().join(KEPT)).unwrap(), "4096 used=3700 tight");
+        // It had less than the profile has: the rest comes by itself.
+        learn(dir.path(), 4000);
+        assert_eq!(fs::read_to_string(dir.path().join(KEPT)).unwrap(), "4096 used=3700 tight of=4000");
         // Java would not start with a diary it cannot write.
         fs::remove_file(dir.path().join(DIARY)).unwrap();
         fs::create_dir(dir.path().join(DIARY)).unwrap();

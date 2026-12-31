@@ -17,6 +17,8 @@ paths=(
   docs/launcher-systems.md
   internal/app/launcher-mac.sh
   launcher/LICENSE
+  launcher/android-runtime/calls.c
+  launcher/android-runtime/desktop.c
   launcher/NOTICE
   launcher/README.md
   launcher/client-mod/gradle.properties

@@ -2685,6 +2685,38 @@ button.worn-name {
   min-height: 38px;
   font-size: 13px;
 }
+/* The looks of a visual: pictures out of the game. */
+.picked-looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.picked-looks li {
+  position: relative;
+  overflow: hidden;
+  min-height: 34px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #2a2450, #14171c);
+  color: #fff;
+}
+.picked-looks img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.picked-looks span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 14px 8px 5px;
+  background: linear-gradient(to top, rgba(12, 14, 20, 0.86), rgba(12, 14, 20, 0));
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+}
 .kit-inside {
   display: flex;
   flex-wrap: wrap;

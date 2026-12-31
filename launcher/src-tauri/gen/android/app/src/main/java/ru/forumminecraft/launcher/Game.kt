@@ -34,6 +34,7 @@ object GameEnd {
     private const val USER_REQUESTED = 10
     private const val USER_STOPPED = 11
     private const val SIGKILL = 9
+    private const val SIGSYS = 31
     /** The signals from here on are sent by Android to a process; no fault of its code raises them. */
     private const val FIRST_OF_SYSTEM = 32
 
@@ -42,19 +43,28 @@ object GameEnd {
     const val STARVED = "Телефону не хватило памяти, и Android закрыл игру. Закройте другие приложения, " +
         "уменьшите дальность прорисовки или отключите часть модов"
 
+    /** The launcher knows how this begins as well: nothing of the game is to be mended, and it keeps its memory. */
+    const val BEHIND = "Телефон закрыл игру сам, пока она была свёрнута: память понадобилась другим приложениям. Моды и настройки ни при чём, откройте игру ещё раз. Чтобы так было реже, закрывайте лишние приложения перед игрой"
+
     /** The line by which Forge and NeoForge tell that a mod did not load (crash.rs knows it too). */
     fun halted(log: String) = log.lineSequence().any { "Crash report saved to " in it && it.trimEnd().endsWith("-fml.txt") }
 
     /**
      * Nothing when the player closed the game. Old phones do not tell a want of memory from other kills, and
      * a game in front of the player is not closed for the sake of the battery: there it is memory as well.
+     * Behind another app a game of any size is closed when that one wants the memory: it is no fault of the game.
      */
-    fun words(reason: Int, status: Int, tellsMemory: Boolean, inFront: Boolean = false): String? = when {
-        reason == LOW_MEMORY || (reason == SIGNALED && status == SIGKILL && (inFront || !tellsMemory)) -> STARVED
+    fun words(reason: Int, status: Int, tellsMemory: Boolean, inFront: Boolean): String? = when {
+        !inFront && (reason == LOW_MEMORY || (reason == SIGNALED && status == SIGKILL && !tellsMemory)) -> BEHIND
+        reason == LOW_MEMORY || (reason == SIGNALED && status == SIGKILL && inFront) -> STARVED
         reason == USER_REQUESTED || reason == USER_STOPPED -> null
         reason == EXIT_SELF -> if (status == 0) null else "Minecraft завершился с кодом $status"
         reason == ANR -> "Игра перестала отвечать, и Android её закрыл"
-        reason == CRASH || reason == CRASH_NATIVE || reason == INITIALIZATION_FAILURE || (reason == SIGNALED && status != SIGKILL && status < FIRST_OF_SYSTEM) ->
+        reason == SIGNALED && status == SIGSYS ->
+            "Библиотека одного из модов попросила у Android то, чего он программам не даёт, и игра закрылась. Подробности в журнале профиля"
+        // The game's own Java is not Android's: what Android calls a crash of an app is a fault of ours.
+        reason == CRASH -> "Игру закрыла ошибка самого лаунчера, моды и телефон ни при чём. Откройте игру ещё раз. Подробности в журнале профиля"
+        reason == CRASH_NATIVE || reason == INITIALIZATION_FAILURE || (reason == SIGNALED && status != SIGKILL && status < FIRST_OF_SYSTEM) ->
             "Игра упала из-за ошибки движка или видеодрайвера. Подробности в журнале профиля"
         reason == SIGNALED || reason == EXCESSIVE_RESOURCE_USAGE ->
             "Телефон закрыл игру сам: так делают экономия заряда и очистка памяти. Если это повторится, разрешите Forum Launcher работать в фоне"

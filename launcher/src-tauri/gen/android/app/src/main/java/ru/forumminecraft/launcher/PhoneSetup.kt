@@ -23,6 +23,9 @@ internal object PhoneSetup {
     private const val MOBILE_GLUES = "libmobileglues.so"
     private const val GL4ES = "libgl4es_114.so"
 
+    /** The word for a library that Java loads with itself; it reads the way there only up to the first «=». */
+    fun agent(path: String) = if ('=' in path) null else "-agentpath:$path"
+
     /** Games of Java 8 draw with the fixed pipeline, and only GL4ES knows it. */
     fun rendererLibrary(major: Int) = if (major == 8) GL4ES else MOBILE_GLUES
 

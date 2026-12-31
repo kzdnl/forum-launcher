@@ -10,15 +10,16 @@
 precision highp float;
 precision highp int;
 `;
-  const QUAD = `${HEAD}in vec2 a;
+  // No other shader here may have a value of this name: a phone does not link two of one name.
+  const QUAD = `${HEAD}in vec2 quad;
 uniform mat3 place;
 uniform vec4 crop;
 out vec2 uv;
 out vec2 at;
 void main() {
-  at = a;
-  uv = crop.xy + a * crop.zw;
-  gl_Position = vec4((place * vec3(a, 1.)).xy, 0., 1.);
+  at = quad;
+  uv = crop.xy + quad * crop.zw;
+  gl_Position = vec4((place * vec3(quad, 1.)).xy, 0., 1.);
 }`;
   const COMMON = `
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -253,7 +254,7 @@ ${body}`;
         gl.deleteShader(shader);
         if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(`${name}: ${gl.getShaderInfoLog(shader)}`);
       }
-      gl.bindAttribLocation(made, 0, 'a');
+      gl.bindAttribLocation(made, 0, 'quad');
       gl.linkProgram(made);
       if (!gl.getProgramParameter(made, gl.LINK_STATUS) && !gl.isContextLost()) throw Error(`${name}: ${gl.getProgramInfoLog(made)}`);
       p = { made, at: new Map() };

@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "forum-launcher"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -1277,6 +1277,7 @@ dependencies = [
  "url",
  "uuid",
  "webkit2gtk",
+ "webview2-com",
  "windows",
  "windows-core",
  "windows-sys 0.61.2",

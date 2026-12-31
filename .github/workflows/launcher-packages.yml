@@ -478,6 +478,9 @@ jobs:
         run: |
           set -o pipefail
           cargo test --manifest-path launcher/src-tauri/Cargo.toml --locked --lib 2>&1 | tee -a "$RUNNER_TEMP/build-linux.log"
+          # The answers to forbidden system calls are a part of the Android package; only a Linux kernel can try them.
+          cc -DTRY -Wall -Werror launcher/android-runtime/calls.c -o "$RUNNER_TEMP/calls"
+          "$RUNNER_TEMP/calls" 2>&1 | tee -a "$RUNNER_TEMP/build-linux.log"
 
       - name: Build the .deb
         id: build

@@ -12,7 +12,7 @@ const closet = (() => {
     cloak: { section: "capes", ask: "Чёрный с драконом", name: "Поиск плащей по описанию", none: "Таких плащей нет", failed: "Плащи не загрузились" },
   };
   const SORTS = [["", "По совпадению"], ["popular", "Популярные"], ["new", "Новые"]];
-  const GROUP_ICONS = { all: "grid", garage: "car", look: "wings", clothes: "hat", actions: "emote", sets: "gift", skins: "user" };
+  const GROUP_ICONS = { all: "grid", garage: "car", visuals: "sparkles", look: "wings", clothes: "hat", actions: "emote", sets: "gift", skins: "user" };
   const FILTERS = [
     ["", "Все"],
     ["mine", "Мои"],
@@ -437,7 +437,8 @@ const closet = (() => {
       if (x.living) notes.push("Рисунок движется. Это видят игроки с Forum Client.");
     } else if (have(x)) {
       const row = dresser.now().worn.find((w) => w.slot === (x.part || x.kind));
-      if (x.used) {
+      if (x.looks) notes.push(`${icon("sparkles")}<span>В игре нажмите правый Shift, найдите функцию и выберите вид.</span>`);
+      else if (x.used) {
         notes.push(`${icon(x.part === "emote" ? "emote" : "spray")}В игре ${e(kind.toLowerCase())} открывает клавиша ${e(x.used)}.`);
         if (x.part === "emote") buttons.push(`<button type="button" class="btn" data-closet-do="replay">${icon("play")}Показать ещё раз</button>`);
       }
@@ -462,8 +463,11 @@ const closet = (() => {
       buttons.push(btn("open-premium", `Оформить ${x.club === "elite" ? "Элиту" : "Премиум"}${since(x.club)}`, "gold"));
     } else offer(x, buttons, notes, price, balance, link);
     if (!state.sure && x.kind !== "cloak") trial(x, buttons, notes);
-    const inside = x.kind === "kit" ? `<ul class="kit-inside">${(x.contents || []).map((c) => `<li data-rarity="${e(c.rarity)}">${e(nameOf(c))}${c.owned ? icon("check", "есть") : ""}</li>`).join("")}</ul>` : "";
-    return `<div class="picked" data-rarity="${e(x.rarity || "common")}"><div class="panel-title"><div><small>${[rarityNames[x.rarity], kind].filter(Boolean).join(" · ")}</small><h3>${e(x.title)}</h3></div><button type="button" class="icon-btn small" data-closet-do="back" aria-label="К списку надетого" title="К списку надетого">${icon("close")}</button></div>${x.summary ? `<p class="muted">${e(x.summary)}</p>` : ""}${inside}${colours(x)}${notes.map((n) => `<p class="picked-note">${n}</p>`).join("")}<div class="actions">${buttons.join("")}</div></div>`;
+    // A visual is tried where it is seen: in the game's own menu.
+    if (x.looks && !have(x) && !state.sure) notes.push(`${icon("clock")}<span>Попробовать можно в игре: выберите платный вид в настройках функции.</span>`);
+    const looks = x.looks ? `<ul class="picked-looks">${x.looks.map((l) => `<li>${safeImage(l.shot) ? `<img src="${safeImage(l.shot)}" alt="" loading="lazy">` : ""}<span>${e(l.title)}</span></li>`).join("")}</ul>` : "";
+    const inside = x.kind === "kit" && !x.looks ? `<ul class="kit-inside">${(x.contents || []).map((c) => `<li data-rarity="${e(c.rarity)}">${e(nameOf(c))}${c.owned ? icon("check", "есть") : ""}</li>`).join("")}</ul>` : "";
+    return `<div class="picked" data-rarity="${e(x.rarity || "common")}"><div class="panel-title"><div><small>${[rarityNames[x.rarity], kind].filter(Boolean).join(" · ")}</small><h3>${e(x.title)}</h3></div><button type="button" class="icon-btn small" data-closet-do="back" aria-label="К списку надетого" title="К списку надетого">${icon("close")}</button></div>${x.summary ? `<p class="muted">${e(x.summary)}</p>` : ""}${inside}${looks}${colours(x)}${notes.map((n) => `<p class="picked-note">${n}</p>`).join("")}<div class="actions">${buttons.join("")}</div></div>`;
   }
 
   function offer(x, buttons, notes, price, balance, link) {
