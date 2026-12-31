@@ -51,7 +51,12 @@ function Open-Launcher([string]$file, [string]$name, $wanted) {
 
 # After the first start of the new launcher nothing of the former one stays.
 function Assert-Moved([string]$name) {
-  foreach ($gone in @($former.Folder) + @(Get-Links $former)) { if (Test-Path $gone) { throw "${name}: $gone has stayed" } }
+  foreach ($gone in @($former.Folder) + @(Get-Links $former)) {
+    if (-not (Test-Path $gone)) { continue }
+    $inside = (Get-ChildItem $gone -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join ', '
+    $windows = (Get-Process msedgewebview2 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) since $($_.StartTime.ToString('HH:mm:ss'))" }) -join ', '
+    throw "${name}: $gone has stayed at $(Get-Date -Format 'HH:mm:ss') with [$inside]; processes of windows: [$windows]"
+  }
   $shell = New-Object -ComObject WScript.Shell
   foreach ($link in Get-Links $new) {
     $target = $shell.CreateShortcut($link).TargetPath

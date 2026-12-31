@@ -245,7 +245,8 @@ jobs:
       - name: Sum up
         if: always()
         run: |
-          tail=$(tail -n 14 "$LOG" 2>/dev/null | tr -d '\r' | cut -c1-160 | paste -sd'|' - | tail -c 900)
+          # Gradle says what went wrong long before its last lines.
+          tail=$({ grep -E -A7 'went wrong|^e: |Traceback|^error|FAILED$' "$LOG" | cut -c1-260 | head -n 40; echo ...; tail -n 5 "$LOG" | cut -c1-160; } 2>/dev/null | tr -d '\r' | paste -sd'|' - | head -c 3600)
           query=$(jq -rn --arg r "${{ job.status }}" --arg s "tools=${{ steps.tools.outcome }},build=${{ steps.build.outcome }},test=${{ steps.test.outcome }},pack=${{ steps.pack.outcome }}" --arg t "$tail" '"result=\($r|@uri)&steps=\($s|@uri)&tail=\($t|@uri)"')
           curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=android&stage=end&$query" || true
           test "${{ steps.test.outcome }}" = success

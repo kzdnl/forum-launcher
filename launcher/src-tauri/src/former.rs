@@ -87,26 +87,32 @@ mod win {
     /// After the former installation this one takes its shortcuts and removes it.
     pub fn settle(home: &Path, target: &Path) {
         let (folder, target) = (self::home(home), target.to_owned());
-        let program = folder.join(PROGRAM);
-        if !program.is_file() {
+        if !folder.is_dir() {
             return;
         }
         std::thread::spawn(move || {
             // A shortcut that Windows does not let us touch goes on opening the old program, and that
             // one opens this.
-            if !links(&places(), &program, &target) {
+            let program = folder.join(PROGRAM);
+            if !program.is_file() || links(&places(), &program, &target) {
+                empty(&folder, 30);
+            }
+        });
+    }
+
+    /// Removes the former installation. It may still be closing after it has opened this one, and the
+    /// processes of its window hold the folder a while longer: what does not go at once is tried again
+    /// every second, and then at the next start. What the player has put there stays.
+    fn empty(folder: &Path, tries: u32) {
+        for left in (0..tries).rev() {
+            let _ = setup::clear(folder, PROGRAM, &std::env::temp_dir());
+            let mut rest = fs::read_dir(folder).into_iter().flatten().flatten();
+            let foreign = rest.any(|file| !file.file_name().to_string_lossy().to_lowercase().starts_with("forum-launcher.exe"));
+            if foreign || !folder.exists() || left == 0 {
                 return;
             }
-            // It may still be closing after it has opened this one.
-            let old = program.with_extension("exe.old");
-            for _ in 0..20 {
-                if !old.exists() || fs::remove_file(&old).is_ok() {
-                    break;
-                }
-                std::thread::sleep(Duration::from_secs(1));
-            }
-            let _ = setup::clear(&folder, PROGRAM, &std::env::temp_dir());
-        });
+            std::thread::sleep(Duration::from_secs(1));
+        }
     }
 
     /// Where the player has shortcuts: the desktop, the menu and what is pinned.
@@ -199,6 +205,30 @@ mod win {
             assert_eq!(moved(&home.join("mcLauncher.exe"), &home, None).unwrap(), None);
             setup::clear(&old, PROGRAM, programs.path()).unwrap();
             assert_eq!(folder(programs.path()), ["mcLauncher"]);
+        }
+
+        /// A program that runs, a window that closes slowly and a folder somebody works in hold it for a while.
+        #[test]
+        fn the_former_folder_goes_as_soon_as_it_is_let_go() {
+            let programs = tempfile::tempdir().unwrap();
+            let folder = programs.path().join(NAME);
+            let fill = || {
+                fs::create_dir_all(folder.join("licenses")).unwrap();
+                for name in [PROGRAM, "forum-launcher.exe.old", "LICENSE", "licenses/three.txt"] {
+                    fs::write(folder.join(name), "x").unwrap();
+                }
+            };
+            fill();
+            let mut inside = std::process::Command::new("ping").args(["-n", "5", "127.0.0.1"]).current_dir(&folder).stdout(std::process::Stdio::null()).spawn().unwrap();
+            empty(&folder, 1);
+            assert!(folder.is_dir() && self::folder(&folder).is_empty(), "somebody works in it: {:?}", self::folder(&folder));
+            empty(&folder, 30);
+            assert!(!folder.exists());
+            inside.wait().unwrap();
+            fill();
+            fs::write(folder.join("моё.txt"), "x").unwrap();
+            empty(&folder, 30);
+            assert_eq!(self::folder(&folder), ["моё.txt"]);
         }
 
         #[test]
