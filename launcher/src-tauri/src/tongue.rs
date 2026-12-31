@@ -1,5 +1,5 @@
 //! The language that the player has chosen in the launcher. Its pages are translated beforehand
-//! and choose for themselves; here it is kept for what the pages do not reach: the forum answers
+//! and choose for themselves; here it is kept for what the pages do not reach: the site answers
 //! in it, the windows of Windows speak it, and the game opens in it. Everything that the program
 //! says is Russian in its source, the page or `say` finds the translation of it.
 
@@ -56,7 +56,7 @@ pub fn game() -> Option<&'static str> {
     let code = now()?;
     Some(TONGUES.iter().find(|t| t.code == code).map_or(HOME, |t| t.game))
 }
-/// Tells the forum which language to answer in. Without a word it answers in Russian.
+/// Tells the site which language to answer in. Without a word it answers in Russian.
 pub fn asked(request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
     match now().filter(|c| *c != RUSSIAN) {
         Some(code) => request.header("X-Forum-Language", code),

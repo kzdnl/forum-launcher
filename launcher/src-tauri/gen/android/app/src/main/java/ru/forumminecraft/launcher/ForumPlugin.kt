@@ -64,6 +64,7 @@ class OnArgs { var on: Boolean = false }
 
 @TauriPlugin
 class ForumPlugin(private val activity: Activity) : Plugin(activity) {
+    // The names of the first launchers: the player's sign-in lies under them.
     private val alias = "forum-launcher-session-v1"
     private val prefs = activity.getSharedPreferences("forum-account", Activity.MODE_PRIVATE)
     init {
@@ -132,7 +133,7 @@ class ForumPlugin(private val activity: Activity) : Plugin(activity) {
         val major = invoke.parseArgs(JavaArgs::class.java).major
         // Android on a computer translates the code of phones as it goes, and Java, which writes code of its own, falls at once.
         if (!Build.SUPPORTED_ABIS.first().startsWith("arm")) {
-            invoke.reject("Это Android на компьютере: Java игры в нём не запускается. Для Windows есть свой Forum Launcher: forum-minecraft.ru/launcher/")
+            invoke.reject("Это Android на компьютере: Java игры в нём не запускается. Для Windows есть свой mcLauncher: mcdev.su/launcher/")
             return
         }
         Thread {
@@ -204,7 +205,7 @@ class ForumPlugin(private val activity: Activity) : Plugin(activity) {
             if (a.on) {
                 if (multicast == null) {
                     val wifi = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-                    multicast = wifi.createMulticastLock("forum-nearby").apply { setReferenceCounted(false); acquire() }
+                    multicast = wifi.createMulticastLock("mcdev-nearby").apply { setReferenceCounted(false); acquire() }
                 }
             } else {
                 multicast?.release()
@@ -221,7 +222,7 @@ class ForumPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun musicAccess(invoke: Invoke) {
         if (GameMusic.ask(activity)) invoke.resolve(JSObject())
-        else invoke.reject("Откройте в настройках Android доступ к уведомлениям и включите Forum Launcher")
+        else invoke.reject("Откройте в настройках Android доступ к уведомлениям и включите mcLauncher")
     }
     /** The settings of the phone: what lends it memory from its storage only the player can turn on. */
     @Command

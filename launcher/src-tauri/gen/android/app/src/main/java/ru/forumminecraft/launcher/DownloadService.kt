@@ -27,7 +27,7 @@ class DownloadService : Service() {
         super.onCreate()
         Tongue.open(this)
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "forum-launcher:download")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mclauncher:download")
             .apply {
                 setReferenceCounted(false)
                 acquire(6 * 60 * 60 * 1000L)

@@ -1,7 +1,7 @@
-Forum Launcher for forum-minecraft.ru
+mcLauncher for mcdev.su, called Forum Launcher before 2.1.0
 Includes path validation and Bedrock connection logic adapted from Millida Launcher,
 Copyright (C) 2024–2026 Millida. Source revision 707f62c149e1cc4faf9b06116630a4f588ecfdfc.
-Distributed under GPL-3.0-only. See LICENSE. The independent Forum Launcher
+Distributed under GPL-3.0-only. See LICENSE. The independent mcLauncher
 uses its own interface, account service, catalog and distribution.
 Minecraft is a trademark of Mojang Synergies AB. This product is independent of Mojang and Microsoft.
 
@@ -18,7 +18,7 @@ CC BY 3.0, transcoded to WebP and framed in the interface.
 https://commons.wikimedia.org/wiki/File:Minecraft_-_Lush_caves.jpg
 https://creativecommons.org/licenses/by/3.0/
 The pixel font Forum Pixel (ui/fonts/forum-pixel.ttf) is drawn for this launcher and
-built by tools/pixelfont; it is part of Forum Launcher and shares its license.
+built by tools/pixelfont; it is part of mcLauncher and shares its license.
 Interface icons in ui/pixel.js are from Lucide 0.555.0 (ISC); the microphone, headset,
 phone, speaker and hat icons are drawn in the same style. Notice: licenses/Lucide.txt.
 The server fallback icon is from the forum's monitoring interface.
@@ -28,7 +28,7 @@ Films are read and written with mediabunny 1.66.8, unmodified, MPL-2.0:
 https://github.com/Vanilagy/mediabunny, licenses/mediabunny.txt.
 The noise behind a voice is taken out with nnnoiseless 0.5.1, a translation of Xiph's RNNoise,
 unmodified, BSD-3-Clause: https://github.com/jneem/nnnoiseless, licenses/nnnoiseless.txt.
-The picture scale of the Forum Client mod keeps its edges the way FidelityFX Super Resolution 1.0
+The picture scale of the mcDev Client mod keeps its edges the way FidelityFX Super Resolution 1.0
 does it. Copyright (c) 2021 Advanced Micro Devices, Inc., MIT:
 https://github.com/GPUOpen-Effects/FidelityFX-FSR, licenses/FidelityFX-FSR1.txt.
 

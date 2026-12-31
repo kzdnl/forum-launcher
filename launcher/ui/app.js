@@ -10,14 +10,14 @@ const invoke = (name, args = {}) =>
     .catch((err) => sessionEnded(name, args, err));
 // The site may end a session at any moment: it expired, or the player signed out
 // everywhere. The launcher then shows the player signed out at once, and asks again
-// as a guest for what the forum also gives guests: file versions, visuals and the
+// as a guest for what the site also gives guests: file versions, visuals and the
 // shop's list.
 async function sessionEnded(name, args, err) {
   const text = String(err?.message || err);
   const guestList =
     (name === "browse" && (args.section === "files" || args.section === "visuals")) ||
     (name === "forum" && args.method === "GET" && String(args.path).startsWith("/api/launcher/cosmetics?"));
-  const ended = text.startsWith("Сессия форума истекла") || (guestList && text === "Войдите в аккаунт форума");
+  const ended = text.startsWith("Сессия mcDev истекла") || (guestList && text === "Войдите в аккаунт mcDev");
   if (name === "account" || !s.user || !ended) throw err;
   await verifyAccount().catch(() => {});
   if (s.user || !guestList) throw err;
@@ -40,7 +40,9 @@ const hydrateIcons = (root = document) =>
   $$("i[data-px]", root).forEach((n) => (n.outerHTML = icon(n.dataset.px)));
 hydrateIcons();
 
-const SITE = "https://forum-minecraft.ru";
+const SITE = "https://mcdev.su";
+// The site before 2.1.0: what the player has kept and what the site answers may still name it.
+const FORMER_SITE = "https://forum-minecraft.ru";
 const labels = {
   home: "Лобби",
   library: "Библиотека",
@@ -83,7 +85,7 @@ const loaderArt = {
   quilt: ["quilt", "#3a2a57"],
 };
 const gameVersions = ["26.4", "26.3", "26.2", "26.1.2", "1.21.11", "1.21.8", "1.21.4", "1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.16.5", "1.12.2"];
-// The version a new profile starts on, and the one of the ready Forum Client profile.
+// The version a new profile starts on, and the one of the ready mcDev Client profile.
 const defaultGame = "1.21.11";
 const validNick = (name) =>
   typeof name === "string" && /^[A-Za-z0-9_]{3,16}$/.test(name);
@@ -164,7 +166,7 @@ function safeImage(path) {
   try {
     const url = new URL(path, SITE);
     if (
-      url.origin !== SITE ||
+      (url.origin !== SITE && url.origin !== FORMER_SITE) ||
       !/^\/(?:proxy\/icon\/|proxy\/image\/[0-9a-f]{64}$|attachments\/\d+\/$|servers\/\d+\/icon\.png$|uploads\/|skins\/assets\/|data\/resource_icons\/|static\/reactions\/server-tags\/[a-z0-9_]+\.webp$|static\/reactions\/noto-emoji\/catalog\/emoji_u[0-9a-f_]+\.svg$|cosmetics\/assets\/|cosmetics\/models\/|static\/looks\/shots\/[a-z]+-[a-z0-9-]+\.jpg$|static\/looks\/visuals\/[a-z]+-[a-z0-9]+\.webp$|static\/game\/items\/[a-z0-9_]+\.png$|static\/avatars\/[a-z]+\/[a-z0-9-]+\.png$|static\/looks\/scene\/[a-z-]+-card\.webp$|members\/\d+\/face\.png$|capes\/(?:texture|preview)\/[a-z0-9-]+\.png$)/.test(
         url.pathname,
       )
@@ -289,7 +291,7 @@ function toast(text, bad = false) {
   $("#toasts").append(node);
   setTimeout(() => node.remove(), bad ? 7000 : 3600);
 }
-// What breaks in this page itself goes to the forum's journal of faults: the player sees only a
+// What breaks in this page itself goes to the site's journal of faults: the player sees only a
 // button that does nothing.
 const pageFaults = new Set();
 function pageFault(err) {
@@ -557,12 +559,12 @@ async function resumePending(id, auto = false) {
 }
 
 /* ——— Launcher updates ———
-   The launcher asks the forum at start and every six hours whether a newer release
+   The launcher asks the site at start and every six hours whether a newer release
    exists for this system. The card names the version and what changed; «Обновить»
    downloads it with the usual progress, checks its SHA-256 and replaces the launcher:
    Windows starts it again by itself, Android opens its package installer. */
 s.release = { current: "", update: null };
-// The answer always names the running version; without the forum it carries the error.
+// The answer always names the running version; without the site it carries the error.
 async function checkUpdate(loud = false) {
   const reply = await invoke("check_update").catch((err) => ({ error: String(err?.message || err) }));
   s.release = { current: reply.current || s.release.current, update: reply.update || null, error: reply.error };
@@ -581,7 +583,7 @@ function updateCard() {
     box.hidden = true;
     return;
   }
-  box.innerHTML = `<span class="update-icon">${icon("sparkles")}</span><div><strong>Доступна версия ${e(u.version)}</strong><small>${e(u.notes?.[0] || "Новая версия Forum Launcher")}</small></div>${btn("update-launcher", "Обновить", "small primary")}<button type="button" class="icon-btn" data-action="update-notes" aria-label="Что нового">${icon("info")}</button><button type="button" class="icon-btn" data-action="hide-update" aria-label="Скрыть до следующей версии">${icon("close")}</button>`;
+  box.innerHTML = `<span class="update-icon">${icon("sparkles")}</span><div><strong>Доступна версия ${e(u.version)}</strong><small>${e(u.notes?.[0] || "Новая версия mcLauncher")}</small></div>${btn("update-launcher", "Обновить", "small primary")}<button type="button" class="icon-btn" data-action="update-notes" aria-label="Что нового">${icon("info")}</button><button type="button" class="icon-btn" data-action="hide-update" aria-label="Скрыть до следующей версии">${icon("close")}</button>`;
   box.hidden = false;
 }
 // The settings line about updates, also replaced in place after a check.
@@ -601,7 +603,7 @@ function updateNotes() {
   const size = u.size ? ` · ${(u.size / 1048576).toFixed(u.size > 100 * 1048576 ? 0 : 1).replace(".", ",")} МБ` : "";
   const how = { windows: "Лаунчер заменит себя и откроется снова.", macos: "Лаунчер заменит себя и откроется снова.", linux: "Система попросит пароль для установки пакета, затем лаунчер откроется снова.", android: "Откроется установщик Android: данные и профили сохранятся." }[s.os] || "";
   dialog(
-    `Forum Launcher ${u.version}`,
+    `mcLauncher ${u.version}`,
     `<div class="stack"><ul class="update-notes">${(u.notes || []).map((n) => `<li>${e(n)}</li>`).join("")}</ul><p class="faint">Сейчас установлена ${e(s.release.current)}${e(size)}. ${e(how)}</p><div class="actions">${btn("update-launcher", icon("download") + "Обновить", "primary")}</div></div>`,
   );
 }
@@ -659,14 +661,14 @@ const ahead = {
     });
   },
 };
-/* Forum Client comes ready: a Fabric profile with the mod on the game version the
+/* mcDev Client comes ready: a Fabric profile with the mod on the game version the
    launcher starts new profiles on. It is made once, at the first start with a
    connection; a player who deletes it does not get it back. A player with no other
    profile plays it straight away. */
 async function forumClientProfile() {
-  if (saved("forum-client-profile") || s.profiles.some((p) => p.name === "Forum Client")) return;
+  if (saved("forum-client-profile") || s.profiles.some((p) => ["mcDev Client", "Forum Client"].includes(p.name))) return;
   try {
-    const p = await invoke("create_profile", { name: "Forum Client", game: defaultGame, loader: "fabric" });
+    const p = await invoke("create_profile", { name: "mcDev Client", game: defaultGame, loader: "fabric" });
     store("forum-client-profile", p.id);
     const chosen = localStorage.getItem("profile");
     await profiles();
@@ -690,7 +692,7 @@ function profileOptions(selected = active()?.id, server = null) {
     .join("");
 }
 /* ——— Game versions ———
-   Every version of the game comes from the forum: releases by line, snapshots and
+   Every version of the game comes from the site: releases by line, snapshots and
    the earliest builds, the loaders that run each one and the rating's servers on it.
    Offline the launcher offers the versions it ships with. */
 const loaderNames = { fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge" };
@@ -720,7 +722,7 @@ const versionKey = (id) => {
 };
 const versionCompare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 const serverCount = (n) => `${count(n)} ${plural(Number(n), ["сервер", "сервера", "серверов"])}`;
-// The versions a server states, read the way the forum's rating reads them:
+// The versions a server states, read the way the site's rating reads them:
 // "1.16.5-26.3", "Paper 1.21.4", "1.8.x-1.21.x", "1.20.6+".
 function serverSpans(text) {
   const spans = [];
@@ -747,7 +749,7 @@ const serverAccepts = (text, id) => {
   const k = versionKey(id);
   return !!k && serverSpans(text).some(([lo, hi]) => versionCompare(lo, k) <= 0 && versionCompare(k, hi) <= 0);
 };
-// The release its owner or the forum's editors named the best to join with, while the server
+// The release its owner or the site's editors named the best to join with, while the server
 // still accepts it: one that takes every release is made for one of them.
 function serverMain(x) {
   const id = versionKey(x?.main_version) ? x.main_version : "";
@@ -803,7 +805,7 @@ function renderVersions() {
   const typed = s.vp.q.trim();
   if (/^(?=.*\d)[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/.test(typed) && !data.versions.some((v) => v.id === typed))
     html += `<button type="button" class="btn small" data-vp="${e(typed)}">${icon("plus")}Использовать «${e(typed)}»</button>`;
-  box.innerHTML = html || `<p class="faint">Ничего не нашлось. ${data.offline ? "Нет связи с форумом: показаны версии, встроенные в лаунчер." : "Попробуйте другой номер."}</p>`;
+  box.innerHTML = html || `<p class="faint">Ничего не нашлось. ${data.offline ? "Нет связи с mcDev: показаны версии, встроенные в лаунчер." : "Попробуйте другой номер."}</p>`;
   box.setAttribute("aria-busy", "false");
   chooseVersion(s.vp.game);
 }
@@ -866,8 +868,8 @@ async function newProfile(preset = {}) {
 }
 function identity() {
   $("#identity").textContent = s.nick || "Игрок";
-  $("#identity-kind").textContent = s.user ? `Форум: ${s.user}` : "Игра по нику";
-  // The level of the achievements, from the forum account: a ring and a number on the face.
+  $("#identity-kind").textContent = s.user ? `mcDev: ${s.user}` : "Игра по нику";
+  // The level of the achievements, from the site account: a ring and a number on the face.
   const lv = s.account?.level,
     badge = $("#identity-level");
   if (badge) {
@@ -959,7 +961,7 @@ function library() {
   $("#view").innerHTML = `<div class="page">
     <section class="stack"><div class="section-head"><h2>Мои профили</h2><div class="actions">${p ? btn("builder", icon("puzzle") + "Конструктор") + btn("profile-files", icon("folder") + "Файлы профиля") + `<button type="button" class="btn" data-save="open" data-id="${e(p.id)}">${icon("globe")}Миры</button>` + `<button type="button" class="btn" data-mem="open" data-id="${e(p.id)}">${icon("memory")}Память</button>` + btn("rename", icon("edit") + "Название") : ""}${s.os === "android" ? "" : btn("import", icon("upload") + "Импорт")}${btn("new", icon("plus") + "Новый профиль", "primary")}</div></div>
     <div class="profile-grid">${tiles}<button class="profile-tile new" data-action="new">${icon("plus")}<strong>Новый профиль</strong><small>Версия и загрузчик на выбор</small></button></div></section>
-    ${s.os === "android" ? "" : `<section class="stack" id="apps-section" hidden><div class="section-head"><h2>Другие клиенты</h2></div><p class="faint apps-lead">Готовые сборки на своих движках. Лаунчер скачает файл с форума, проверит его и запустит, а когда на форуме выйдет новая версия, предложит обновить.</p><div class="app-grid" id="apps">${skeletons(1, "app")}</div></section>`}
+    ${s.os === "android" ? "" : `<section class="stack" id="apps-section" hidden><div class="section-head"><h2>Другие клиенты</h2></div><p class="faint apps-lead">Готовые сборки на своих движках. Лаунчер скачает файл с mcDev, проверит его и запустит, а когда на mcDev выйдет новая версия, предложит обновить.</p><div class="app-grid" id="apps">${skeletons(1, "app")}</div></section>`}
     <form class="searchbar" id="library-search" role="search"><div class="field">${icon("search")}<input name="q" maxlength="100" placeholder="Мод, сборка, шейдер или карта" aria-label="Поиск по каталогу"></div><button class="btn primary">Найти</button></form>
     <section class="stack"><div class="section-head"><h2>Популярные сборки</h2><button class="btn small" data-nav-kind="modpack">Весь каталог ${icon("next")}</button></div><div class="card-grid" id="popular">${skeletons(4)}</div></section>
   </div>`;
@@ -986,8 +988,8 @@ const skeletons = (n, cls = "") =>
   Array.from({ length: n }, () => `<div class="skeleton ${cls}"></div>`).join("");
 
 /* ——— Other clients ———
-   Whole programs the forum offers beside Minecraft profiles, such as Horizon Orbital:
-   the launcher downloads the newest file of the resource through the forum, checks its
+   Whole programs the site offers beside Minecraft profiles, such as Horizon Orbital:
+   the launcher downloads the newest file of the resource through the site, checks its
    hash, starts it and offers the next version when the resource page gets one. */
 async function appsList() {
   const r = await invoke("browse", { section: "apps", query: { page: 1 } });
@@ -1011,7 +1013,7 @@ async function loadApps(seq = s.viewSeq) {
 }
 const appRuns = (x) => (x.systems || []).includes(s.os);
 const appFresh = (x) => !!x.installed && x.installed.sha256 === String(x.file.sha256).toLowerCase();
-// What the authors published after the build on the forum, newest first.
+// What the authors published after the build on the site, newest first.
 const appNews = (x) => (x.parts || []).filter((p) => Number(p.count) > 0);
 function appButton(x, i) {
   if (!appRuns(x)) return `<span class="tag">${icon("lock")}Только Windows</span>`;
@@ -1042,11 +1044,11 @@ function appDialog(i) {
   const note = !appRuns(x)
     ? `<p class="app-note">${icon("info")}Сборка работает только на Windows: программа собрана под эту систему.</p>`
     : x.installed && !appFresh(x)
-      ? `<p class="app-note">${icon("sparkles")}На форуме вышла версия ${e(x.version)}. Обновление заменит программу, настройки и миры останутся.</p>`
+      ? `<p class="app-note">${icon("sparkles")}На mcDev вышла версия ${e(x.version)}. Обновление заменит программу, настройки и миры останутся.</p>`
       : "";
   dialog(
     x.title,
-    `<div class="stack app-dialog"><p>${e(x.summary || "")}</p>${note}<dl class="kv"><dt>Версия на форуме</dt><dd>${e(x.version || "")}</dd><dt>Размер</dt><dd>${size(x.file.size)}</dd>${x.installed ? `<dt>Установлена</dt><dd>${e(x.installed.version || "")}</dd>` : ""}<dt>Проверка</dt><dd>SHA-256 файла сверяется с форумом при установке и перед каждым запуском</dd></dl>${parts ? `<h4>Обновления от авторов</h4><p class="faint">Выпуски на GitHub, которые ещё не вошли в сборку на форуме. Сборку обновляет автор ресурса.</p>${parts}` : ""}<div class="actions">${appButton(x, i)}${btn("app-page", icon("globe") + "Страница на форуме")}${x.installed && s.os === "windows" ? btn("app-data", icon("folder") + "Папка настроек") : ""}${x.installed ? btn("app-remove", icon("trash") + "Удалить", "ghost") : ""}</div></div>`,
+    `<div class="stack app-dialog"><p>${e(x.summary || "")}</p>${note}<dl class="kv"><dt>Версия на mcDev</dt><dd>${e(x.version || "")}</dd><dt>Размер</dt><dd>${size(x.file.size)}</dd>${x.installed ? `<dt>Установлена</dt><dd>${e(x.installed.version || "")}</dd>` : ""}<dt>Проверка</dt><dd>SHA-256 файла сверяется с mcDev при установке и перед каждым запуском</dd></dl>${parts ? `<h4>Обновления от авторов</h4><p class="faint">Выпуски на GitHub, которые ещё не вошли в сборку на mcDev. Сборку обновляет автор ресурса.</p>${parts}` : ""}<div class="actions">${appButton(x, i)}${btn("app-page", icon("globe") + "Страница на mcDev")}${x.installed && s.os === "windows" ? btn("app-data", icon("folder") + "Папка настроек") : ""}${x.installed ? btn("app-remove", icon("trash") + "Удалить", "ghost") : ""}</div></div>`,
     "wide",
   );
   s.appOpen = i;
@@ -1080,13 +1082,13 @@ async function runApp(x, b) {
     b.disabled = false;
   }
 }
-// forumcraft://app/<key>: the button on the resource page and on the site's launcher page.
+// mcdev://app/<key>: the button on the resource page and on the site's launcher page.
 async function openApp(key) {
   if (s.os !== "windows") throw Error("Эта сборка работает на Windows");
   await navigate("library");
   const apps = (await s.appsLoading) || [];
   const i = apps.findIndex((x) => x.key === key);
-  if (i < 0) throw Error("Сборка сейчас недоступна на форуме");
+  if (i < 0) throw Error("Сборка сейчас недоступна на mcDev");
   appDialog(i);
 }
 // Catalog versions come in any order: cards name the newest ones.
@@ -1123,7 +1125,7 @@ async function catalog(opts = {}) {
         <div class="filter-group"><h3>Сортировка</h3><div class="filter-chips is-list">${filterChips("sort", [["", "Популярные"], ["new", "Новые"], ["updated", "Обновлённые"]], q.sort)}</div></div>
         <div class="filter-group"><h3>Версия игры</h3><div class="filter-chips is-grid">${filterChips("game", [["", "Все"], ...gameVersions.map((v) => [v, v])], q.game)}</div><select id="catalog-game" class="filter-select" aria-label="Другая версия игры"><option value="">Другая версия…</option>${q.game && !gameVersions.includes(q.game) ? `<option selected>${e(q.game)}</option>` : ""}</select></div>
         <div class="filter-group"><h3>Загрузчик</h3><div class="filter-chips is-pair">${filterChips("loader", [["", "Любой"], ["fabric", "Fabric"], ["forge", "Forge"], ["neoforge", "NeoForge"], ["quilt", "Quilt"]], q.loader)}</div></div>
-        <p class="faint" data-css="font-size:12px">Файлы и права доступа проверяет форум. Платные материалы откроются после привязки аккаунта.</p>
+        <p class="faint" data-css="font-size:12px">Файлы и права доступа проверяет mcDev. Платные материалы откроются после привязки аккаунта.</p>
       </aside>
       <section aria-live="polite"><div id="results" class="card-grid" aria-busy="true">${skeletons(6)}</div><div class="more" id="more"></div></section>
     </div></div>`;
@@ -1226,7 +1228,7 @@ async function servers(opts = {}) {
 async function serverList() {
   const q = s.servers;
   $("#server-view").innerHTML = `<div class="stack"><form class="server-tools" id="server-search" role="search"><div class="searchbar" data-css="grid-template-columns:1fr"><div class="field">${icon("search")}<input name="q" value="${e(q.q)}" maxlength="100" placeholder="Название сервера или адрес" aria-label="Поиск сервера"></div></div><select aria-label="Редакция игры" name="edition">${opts({ "": "Все редакции", java: "Java Edition", bedrock: "Bedrock" }, q.edition)}</select><select aria-label="Версия игры" name="version" id="server-version"><option value="">Все версии</option>${q.version ? `<option selected>${e(q.version)}</option>` : ""}</select><button class="btn primary">Найти</button></form>
-    <p class="faint" data-css="font-size:13px">Порядок как в мониторинге форума: сначала продвигаемые серверы, затем по рейтингу и онлайну.</p>
+    <p class="faint" data-css="font-size:13px">Порядок как в мониторинге mcDev: сначала продвигаемые серверы, затем по рейтингу и онлайну.</p>
     <div class="server-list" id="server-results" aria-busy="true">${skeletons(6, "row")}</div><div class="more" id="more"></div></div>`;
   versionCatalog().then((data) => {
     const select = $("#server-version");
@@ -1282,7 +1284,7 @@ function onlineMeter(x) {
   return `<span class="online-meter"><span class="num">${playersLine(x)}</span><span class="meter" aria-hidden="true"><span data-css="--v:${pct}%"></span></span></span>`;
 }
 // Points give a server its place. The colour of a row is bought by itself: the page draws only what
-// the forum sells, and no server is coloured for its points.
+// the site sells, and no server is coloured for its points.
 const SERVER_COLOURS = ["diamond", "emerald", "gold", "copper", "redstone", "cherry", "amethyst", "lapis"];
 function serverRow(x, i) {
   const art_ = safeImage(x.icon_url);
@@ -1353,15 +1355,15 @@ function joinNote(x, p) {
   const hint = other ? ` Подходит профиль «${e(other.name)}».` : loader ? ` Нужен профиль ${e(offer)} с модами сервера.` : offer ? ` Рекомендуем профиль ${e(offer)}.` : "";
   return `<p class="hub-note">${icon("info")}${server}${why}.${hint}</p>`;
 }
-// Play through the launcher, counted by the forum: who plays now and the time spent.
+// Play through the launcher, counted by the site: who plays now and the time spent.
 function clientPlay(c, long = false) {
   if (!c) return "";
   const now = Number(c.now) || 0;
   const parts = [now ? `${count(now)} ${long ? "играют сейчас" : "сейчас"}` : "", c.hours ? `${e(c.hours)}${long ? " наиграно" : ""}` : ""].filter(Boolean);
   if (!parts.length) return "";
-  return `<span class="client-play${now ? " is-live" : ""}" title="Через Forum Launcher: ${now ? `сейчас играют ${count(now)}, ` : ""}наиграно ${e(c.hours || "0 мин")}">${now ? '<i aria-hidden="true"></i>' : icon("gamepad")}${parts.join(" · ")}${long ? " в лаунчере" : ""}</span>`;
+  return `<span class="client-play${now ? " is-live" : ""}" title="Через mcLauncher: ${now ? `сейчас играют ${count(now)}, ` : ""}наиграно ${e(c.hours || "0 мин")}">${now ? '<i aria-hidden="true"></i>' : icon("gamepad")}${parts.join(" · ")}${long ? " в лаунчере" : ""}</span>`;
 }
-// The forum is told what brought a player to a server: its list or a page of the site.
+// The site is told what brought a player to a server: its list or a page of the site.
 function serverDialog(x, from = "") {
   s.server = { ...x, from };
   quests.seen("server", x.id);
@@ -1418,8 +1420,8 @@ function resourceShell(x) {
     ["gallery", "image", "Галерея"],
   ];
   return `<div class="res-page" id="res-page">
-    <header class="res-hero"><span class="res-hero-cover">${cover ? `<img alt="" src="${cover}">` : art(kindArt[x.kind] || "chest")}</span><div class="res-hero-copy"><div class="res-meta">${(x.also ? ["mod", "datapack"] : [x.kind]).map((k) => `<span class="tag accent">${e(kinds[k] || "Ресурс")}</span>`).join("")}${paid ? `<span class="tag gold">${icon("lock")}Покупка на форуме</span>` : ""}<span>${icon("download")} ${short(x.downloads)}</span><span id="res-play"></span><span id="res-author"></span></div><p>${e(x.summary || "")}</p><div class="res-chips" id="res-chips"></div></div>
-    <div class="res-hero-actions">${btn("res-latest", icon("download") + (x.kind === "modpack" ? "Установить сборку" : "Установить"), "primary")}${x.path ? `<button class="btn small" data-open-path="${e(x.path)}">${icon("external")}На форуме</button>` : ""}</div></header>
+    <header class="res-hero"><span class="res-hero-cover">${cover ? `<img alt="" src="${cover}">` : art(kindArt[x.kind] || "chest")}</span><div class="res-hero-copy"><div class="res-meta">${(x.also ? ["mod", "datapack"] : [x.kind]).map((k) => `<span class="tag accent">${e(kinds[k] || "Ресурс")}</span>`).join("")}${paid ? `<span class="tag gold">${icon("lock")}Покупка на mcDev</span>` : ""}<span>${icon("download")} ${short(x.downloads)}</span><span id="res-play"></span><span id="res-author"></span></div><p>${e(x.summary || "")}</p><div class="res-chips" id="res-chips"></div></div>
+    <div class="res-hero-actions">${btn("res-latest", icon("download") + (x.kind === "modpack" ? "Установить сборку" : "Установить"), "primary")}${x.path ? `<button class="btn small" data-open-path="${e(x.path)}">${icon("external")}На mcDev</button>` : ""}</div></header>
     <div class="seg res-tabs" role="tablist" aria-label="Разделы">${tabs.map(([id, ic, label]) => `<button role="tab" id="res-tab-${id}" data-res-tab="${id}" aria-selected="${s.resTab === id}" aria-controls="res-pane"${id === "gallery" ? " hidden" : ""}>${icon(ic)}${label}<span class="res-count" id="res-count-${id}"></span></button>`).join("")}</div>
     <div id="res-pane" role="tabpanel" aria-labelledby="res-tab-${s.resTab}"><div id="res-about">${skeletons(2, "row")}</div><div id="res-files" hidden></div><div id="res-contents" hidden></div><div id="res-gallery" hidden></div></div>
   </div>`;
@@ -1432,7 +1434,7 @@ async function loadDetail(x) {
     s.detail = d;
     $("#res-author").textContent = d.author ? `Автор: ${d.author}` : "";
     $("#res-play").innerHTML = clientPlay(d.client, true);
-    // Loaders the launcher installs come first; server platforms stay on the forum page.
+    // Loaders the launcher installs come first; server platforms stay on the site page.
     const own = (d.platforms || []).filter((p) => loaders[String(p).toLowerCase()]);
     $("#res-chips").innerHTML = [...(own.length ? own : (d.platforms || []).slice(0, 3)).map((p) => `<span class="tag">${e(p)}</span>`), ...(d.game_versions || []).slice(0, 3).map((v) => `<span class="tag">${e(v)}</span>`), (d.game_versions || []).length > 3 ? `<span class="tag faint">+${d.game_versions.length - 3}</span>` : ""].join("");
     const pics = d.gallery || [];
@@ -1605,7 +1607,7 @@ function renderContents() {
       .map((c) => {
         const img = safeImage(c.icon);
         const label = c.title || `Проект ${c.project}`;
-        return `<div class="component" data-name="${e(label.toLowerCase())} ${e((c.file || "").toLowerCase())}"><span class="component-icon">${img ? `<img alt="" loading="lazy" data-fallback="${kindArt[c.kind] || "anvil"}" src="${img}">` : art(kindArt[c.kind] || "anvil")}</span><div><strong>${e(label)}</strong><small>${e(resKinds[c.kind] || "Файл")}${c.file ? " · " + e(c.file) : ""}</small></div>${c.path ? `<button class="icon-btn" data-open-path="${e(c.path)}" aria-label="Открыть «${e(label)}» на форуме">${icon("external")}</button>` : ""}</div>`;
+        return `<div class="component" data-name="${e(label.toLowerCase())} ${e((c.file || "").toLowerCase())}"><span class="component-icon">${img ? `<img alt="" loading="lazy" data-fallback="${kindArt[c.kind] || "anvil"}" src="${img}">` : art(kindArt[c.kind] || "anvil")}</span><div><strong>${e(label)}</strong><small>${e(resKinds[c.kind] || "Файл")}${c.file ? " · " + e(c.file) : ""}</small></div>${c.path ? `<button class="icon-btn" data-open-path="${e(c.path)}" aria-label="Открыть «${e(label)}» на mcDev">${icon("external")}</button>` : ""}</div>`;
       })
       .join("")}</div></div>`;
 }
@@ -1660,7 +1662,7 @@ function installedNote(result, reading = false) {
   }
   dialog(
     "Сборка установлена без нескольких файлов",
-    `<div class="stack"><p>Этих файлов нет ни у автора, ни на форуме, ни в других источниках, и лаунчер не нашёл им замену. Остальное установлено в профиль «${e(result.name)}». Если игре не хватит одного из этих модов, лаунчер поищет его ещё раз при запуске.</p><ul class="skipped-list">${missing.map((n) => `<li>${icon("puzzle")}${e(n)}</li>`).join("")}</ul>${result.note ? `<p class="faint">${e(sentence(result.note))}</p>` : ""}<div class="actions">${btn("close", "Понятно", "primary")}</div></div>`,
+    `<div class="stack"><p>Этих файлов нет ни у автора, ни на mcDev, ни в других источниках, и лаунчер не нашёл им замену. Остальное установлено в профиль «${e(result.name)}». Если игре не хватит одного из этих модов, лаунчер поищет его ещё раз при запуске.</p><ul class="skipped-list">${missing.map((n) => `<li>${icon("puzzle")}${e(n)}</li>`).join("")}</ul>${result.note ? `<p class="faint">${e(sentence(result.note))}</p>` : ""}<div class="actions">${btn("close", "Понятно", "primary")}</div></div>`,
   );
 }
 /* Every file of a pack is compared with what its author published, and what is lost or
@@ -1698,7 +1700,7 @@ async function installLatest() {
     p = active();
   if (Number(x.price) > 0 || x.kind === "datapack" || (x.kind !== "modpack" && !p)) {
     showResTab("files");
-    if (Number(x.price) > 0) toast("Платные ресурсы устанавливаются после покупки на форуме — выберите файл во вкладке «Версии»");
+    if (Number(x.price) > 0) toast("Платные ресурсы устанавливаются после покупки на mcDev — выберите файл во вкладке «Версии»");
     else if (x.kind !== "modpack" && !p) toast("Сначала создайте или выберите профиль игры", true);
     return;
   }
@@ -1846,7 +1848,7 @@ async function play(join = null, item = null, nick = s.nick, tight = false) {
       nick,
       serverId: target?.id || null,
       from: target?.from || null,
-      // With the id as well: the address opens the game when the forum does not answer.
+      // With the id as well: the address opens the game when the site does not answer.
       address: target?.host && target.port ? `${target.host}:${target.port}` : null,
       // Whose world it is: the game tells it from a server.
       friend: target?.visit?.name || null,
@@ -1898,16 +1900,16 @@ function parseAddress(raw) {
   return { id: 0, title: m[1], host: m[1].replace(/^\[|\]$/g, ""), port, edition: "java" };
 }
 
-/* ——— Forum account ——— */
+/* ——— The account of the site ——— */
 function accountView() {
   const linked = !!s.user;
   const a = s.account || {};
   $("#view").innerHTML = `<div class="page"><div class="section-head"><h2>Аккаунт</h2></div><div class="columns">
     <section class="panel stack settings-wide"><span class="eyebrow">Игра</span><h3>Ники</h3>${nicks.html()}<p class="faint" data-css="font-size:13px">${nicks.hint()}</p></section>
-    <section class="panel stack" id="link-panel"><span class="eyebrow">forum-minecraft.ru</span><h3>${linked ? "Аккаунт форума" : "Привязать аккаунт форума"}</h3>${
+    <section class="panel stack" id="link-panel"><span class="eyebrow">mcdev.su</span><h3>${linked ? "Аккаунт mcDev" : "Привязать аккаунт mcDev"}</h3>${
       linked
-        ? `<dl class="kv"><dt>Аккаунт</dt><dd>${e(s.user)}</dd><dt>Баланс</dt><dd class="num balance-line">${coin()}${count(a.balance || 0)}</dd><dt>Гардероб</dt><dd>синхронизирован</dd></dl><p class="faint" data-css="font-size:13px">Баланс один на весь форум: покупки в каталоге, гардероб и продвижение серверов.</p><div class="actions">${btn("open-wallet", coin() + "Пополнить", "gold")}${btn("open-profile", icon("external") + "Профиль на форуме")}${btn("logout", "Отвязать")}</div><details class="site-code"><summary>${icon("qr")}Войти на сайте с другого устройства</summary><p class="faint" data-css="font-size:13px">На странице входа forum-minecraft.ru нажмите «Войти по QR-коду» и введите код, который там показан. Или наведите на QR камеру телефона.</p><form id="site-code" class="actions"><input name="code" required maxlength="9" placeholder="Например, 7KQ4-M2XP" autocapitalize="characters" autocomplete="off" spellcheck="false" data-css="flex:1;min-width:140px;text-transform:uppercase;letter-spacing:.08em"><button class="btn primary">Подтвердить вход</button></form></details>`
-        : `<p class="muted">Единый баланс форума: покупки в каталоге, гардероб, продвижение серверов. С аккаунтом приходят ваши вещи из гардероба и голосовой чат с друзьями. Пароль вводится только на сайте форума.</p><div id="pairing">${pairingView()}</div>`
+        ? `<dl class="kv"><dt>Аккаунт</dt><dd>${e(s.user)}</dd><dt>Баланс</dt><dd class="num balance-line">${coin()}${count(a.balance || 0)}</dd><dt>Гардероб</dt><dd>синхронизирован</dd></dl><p class="faint" data-css="font-size:13px">Баланс один на весь mcDev: покупки в каталоге, гардероб и продвижение серверов.</p><div class="actions">${btn("open-wallet", coin() + "Пополнить", "gold")}${btn("open-profile", icon("external") + "Профиль на mcDev")}${btn("logout", "Отвязать")}</div><details class="site-code"><summary>${icon("qr")}Войти на сайте с другого устройства</summary><p class="faint" data-css="font-size:13px">На странице входа mcDev нажмите «Войти по QR-коду» и введите код, который там показан. Или наведите на QR камеру телефона.</p><form id="site-code" class="actions"><input name="code" required maxlength="9" placeholder="Например, 7KQ4-M2XP" autocapitalize="characters" autocomplete="off" spellcheck="false" data-css="flex:1;min-width:140px;text-transform:uppercase;letter-spacing:.08em"><button class="btn primary">Подтвердить вход</button></form></details>`
+        : `<p class="muted">Единый баланс mcDev: покупки в каталоге, гардероб, продвижение серверов. С аккаунтом приходят ваши вещи из гардероба и голосовой чат с друзьями. Пароль вводится только на сайте mcDev.</p><div id="pairing">${pairingView()}</div>`
     }</section></div></div>`;
   nicks.faces();
 }
@@ -1918,11 +1920,11 @@ function mailView() {
     return `<form id="mail-factor" class="stack mail-step"><p class="muted">Почта подтверждена. Введите код из приложения аутентификации.</p><input name="factor" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="Код из приложения" autofocus><div class="actions"><button class="btn primary">Войти</button>${btn("mail-cancel", "Отмена", "ghost")}</div></form>`;
   if (m.step === "code")
     return `<form id="mail-code" class="stack mail-step"><p class="muted">Код отправлен на <b>${e(m.email)}</b>. Проверьте почту и папку «Спам».</p>${m.approve ? `<p class="mail-approve">${icon("smartphone")}<span>Или подтвердите вход на телефоне или на сайте, где вы уже вошли: выберите там число <b>${Number(m.approve)}</b></span></p>` : ""}<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="Код из письма" autofocus><div class="actions"><button class="btn primary">Войти</button>${btn("mail-cancel", "Отмена", "ghost")}</div></form>`;
-  return `<form id="mail-start" class="stack mail-step">${m.refused ? `<p class="mail-refused" role="alert">${icon("alert")}<span>${e(m.refused)}</span></p>` : ""}<p class="muted">Пришлём код на почту аккаунта форума. Если на телефоне или в браузере вы уже вошли, там появится запрос — подтвердите его, и код не понадобится.</p><input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="Почта аккаунта" value="${e(m.email || "")}" autofocus><div class="actions"><button class="btn primary">Получить код</button>${btn("mail-cancel", "Отмена", "ghost")}</div></form>`;
+  return `<form id="mail-start" class="stack mail-step">${m.refused ? `<p class="mail-refused" role="alert">${icon("alert")}<span>${e(m.refused)}</span></p>` : ""}<p class="muted">Пришлём код на почту аккаунта mcDev. Если на телефоне или в браузере вы уже вошли, там появится запрос — подтвердите его, и код не понадобится.</p><input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="Почта аккаунта" value="${e(m.email || "")}" autofocus><div class="actions"><button class="btn primary">Получить код</button>${btn("mail-cancel", "Отмена", "ghost")}</div></form>`;
 }
 function pairingView() {
   if (s.mail) return mailView();
-  if (!s.fingerprint) return `<div class="actions">${btn("connect", icon("link") + "Войти через браузер", "primary")}${btn("mail-login", icon("mail") + "Войти по почте")}</div><p class="faint" data-css="font-size:12.5px;margin-top:8px">В браузере достаточно нажать «Подключить», если вы уже вошли на форум, — лаунчер откроется и войдёт сам.</p>`;
+  if (!s.fingerprint) return `<div class="actions">${btn("connect", icon("link") + "Войти через браузер", "primary")}${btn("mail-login", icon("mail") + "Войти по почте")}</div><p class="faint" data-css="font-size:12.5px;margin-top:8px">В браузере достаточно нажать «Подключить», если вы уже вошли на mcDev, — лаунчер откроется и войдёт сам.</p>`;
   const code = [...s.fingerprint].map((c) => `<span>${e(c)}</span>`).join("");
   return `<div class="stack"><p class="muted">Откройте страницу подключения в браузере, проверьте, что номер совпадает, и нажмите «Подключить». Лаунчер войдёт сам.</p><div class="pair-code" aria-label="Код подключения ${e(s.fingerprint)}">${code}</div><div class="pair-wait"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="pair-said" role="status">${PAIR_WAITS}</span></div><div class="actions">${btn("reopen-connect", icon("external") + "Открыть страницу")}${btn("copy-connect", icon("copy") + "Копировать ссылку")}${btn("mail-login", icon("mail") + "Войти по почте")}${btn("cancel-connect", "Отмена", "ghost")}</div><details><summary class="faint" data-css="cursor:pointer;font-size:13px">Сайт показал код вместо подтверждения</summary><form id="pair" class="actions" data-css="margin-top:10px"><input name="code" autocomplete="one-time-code" maxlength="24" required placeholder="Код с сайта" autocapitalize="off" spellcheck="false" data-css="flex:1;min-width:140px"><button class="btn">Подтвердить</button></form></details></div>`;
 }
@@ -1951,7 +1953,7 @@ async function pair(code) {
   await verifyAccount().catch(() => {});
   await navigate("account");
   window.social?.lend();
-  toast("Аккаунт форума подключён");
+  toast("Аккаунт mcDev подключён");
 }
 function stopPairing() {
   clearInterval(s.pairing);
@@ -2081,14 +2083,14 @@ function settingsView() {
     <section class="panel stack"><h3>Интерфейс</h3><label class="check"><input type="checkbox" data-setting="motion" ${st.motion ? "checked" : ""}> Анимации лобби и частицы</label><label class="check"><input type="checkbox" data-setting="sounds" ${st.sounds ? "checked" : ""}> Звуки звонков и входа в комнату</label></section>
     ${tongue.panel()}
     ${theme.panel()}
-    <section class="panel stack settings-wide"><h3>Фон и площадка</h3><p class="faint" data-css="font-size:13px">Место стоит за персонажем в лобби и гардеробе. Оно снято в самой игре; небеса из визуалов форума видны над тем же берегом, загружаются один раз и дальше берутся из кеша.</p>${backdrop.picker()}<h4 class="stand-head">Площадка под персонажем</h4><p class="faint" data-css="font-size:13px">«Под фон» меняет площадку вместе с фоном: облако в пастельном небе, светящаяся плита в синтвейве, магма в пекле. Выбранная площадка остаётся с любым фоном.</p>${backdrop.standPicker()}</section>
-    <section class="panel stack"><h3>Голосовой чат</h3><label class="check"><input type="checkbox" data-setting="calls" ${st.calls ? "checked" : ""}> Принимать звонки от взаимных подписок</label><label>Микрофон<select id="mic-device"><option value="">Системный по умолчанию</option></select></label><label>Громкость собеседников<input type="range" min="0" max="100" value="${Number(st.volume ?? 100)}" data-setting="volume"></label><p class="faint" data-css="font-size:13px">Звук передаётся напрямую между участниками, поэтому собеседники видят IP-адреса друг друга. Сервер форума только соединяет вас.</p></section>
-    <section class="panel stack"><h3>Музыка в игре</h3><label class="check"><input type="checkbox" data-setting="music" ${st.music ? "checked" : ""}> Показывать в игре, что сейчас играет</label><div id="music" class="stack" hidden></div><p class="faint" data-css="font-size:13px">Остров Forum Client вверху экрана покажет трек ${s.os === "macos" ? "из «Музыки» или Spotify" : "из любого плеера или вкладки браузера"}, поставит на паузу и переключит. Входить никуда не нужно, названия не уходят с ${s.os === "android" ? "телефона" : "компьютера"}.</p></section>
+    <section class="panel stack settings-wide"><h3>Фон и площадка</h3><p class="faint" data-css="font-size:13px">Место стоит за персонажем в лобби и гардеробе. Оно снято в самой игре; небеса из визуалов mcDev видны над тем же берегом, загружаются один раз и дальше берутся из кеша.</p>${backdrop.picker()}<h4 class="stand-head">Площадка под персонажем</h4><p class="faint" data-css="font-size:13px">«Под фон» меняет площадку вместе с фоном: облако в пастельном небе, светящаяся плита в синтвейве, магма в пекле. Выбранная площадка остаётся с любым фоном.</p>${backdrop.standPicker()}</section>
+    <section class="panel stack"><h3>Голосовой чат</h3><label class="check"><input type="checkbox" data-setting="calls" ${st.calls ? "checked" : ""}> Принимать звонки от взаимных подписок</label><label>Микрофон<select id="mic-device"><option value="">Системный по умолчанию</option></select></label><label>Громкость собеседников<input type="range" min="0" max="100" value="${Number(st.volume ?? 100)}" data-setting="volume"></label><p class="faint" data-css="font-size:13px">Звук передаётся напрямую между участниками, поэтому собеседники видят IP-адреса друг друга. Сервер mcDev только соединяет вас.</p></section>
+    <section class="panel stack"><h3>Музыка в игре</h3><label class="check"><input type="checkbox" data-setting="music" ${st.music ? "checked" : ""}> Показывать в игре, что сейчас играет</label><div id="music" class="stack" hidden></div><p class="faint" data-css="font-size:13px">Остров mcDev Client вверху экрана покажет трек ${s.os === "macos" ? "из «Музыки» или Spotify" : "из любого плеера или вкладки браузера"}, поставит на паузу и переключит. Входить никуда не нужно, названия не уходят с ${s.os === "android" ? "телефона" : "компьютера"}.</p></section>
     <section class="panel stack"><h3>Быстрый запуск</h3><label class="check"><input type="checkbox" data-setting="ahead" ${st.ahead ? "checked" : ""}> Готовить выбранную сборку заранее</label><p class="faint" data-css="font-size:13px">Пока лаунчер свободен, он скачивает игру и Java, и «Играть» открывает Minecraft сразу. ${s.os === "android" ? "Мобильный трафик на это не тратится" : "В сети с ограниченным трафиком он этого не делает"}, а любое ваше действие идёт вперёд.</p></section>
-    <section class="panel stack"><h3>Отчёты о запусках и ошибках</h3><label class="check"><input type="checkbox" id="fault-notes" checked> Сообщать форуму, как прошли запуск и установка</label><p class="faint" data-css="font-size:13px">После запуска уходят версии, время загрузки и результат, при сбое ещё причина и конец журнала: так мы находим сборки, которые не открываются, без вашего обращения. Пока идёт игра, форум узнаёт сборку из каталога и сервер из рейтинга, чтобы учесть их время игры; адрес сервера заменён хешем. Ники, имена пользователей и миров, адреса серверов, ключи входа и чат вырезаются ещё ${s.os === "android" ? "на телефоне" : "на компьютере"}.</p><div class="actions">${btn("support", icon("headset") + "Написать в поддержку")}</div></section>
+    <section class="panel stack"><h3>Отчёты о запусках и ошибках</h3><label class="check"><input type="checkbox" id="fault-notes" checked> Сообщать mcDev, как прошли запуск и установка</label><p class="faint" data-css="font-size:13px">После запуска уходят версии, время загрузки и результат, при сбое ещё причина и конец журнала: так мы находим сборки, которые не открываются, без вашего обращения. Пока идёт игра, mcDev узнаёт сборку из каталога и сервер из рейтинга, чтобы учесть их время игры; адрес сервера заменён хешем. Ники, имена пользователей и миров, адреса серверов, ключи входа и чат вырезаются ещё ${s.os === "android" ? "на телефоне" : "на компьютере"}.</p><div class="actions">${btn("support", icon("headset") + "Написать в поддержку")}</div></section>
     <section class="panel stack" id="placement-panel" hidden><h3>Установка и ярлыки</h3><div id="placement" class="stack"></div></section>
     <section class="panel stack settings-wide"><h3>Место на диске</h3><div id="storage" class="stack">${skeletons(3, "row")}</div></section>
-    <section class="panel stack"><h3>О лаунчере</h3><dl class="kv"><dt>Версия</dt><dd>Forum Launcher <span data-launcher-version>${e(s.release.current)}</span></dd><dt>Система</dt><dd>${e(osName(s.os))}</dd><dt>Лицензия</dt><dd>GPL-3.0</dd></dl><div class="actions">${btn("open-site", icon("globe") + "Форум")}${btn("open-launcher-page", icon("download") + "Страница лаунчера")}${btn("licenses", icon("book") + "Лицензии")}</div><div id="about-update-slot"></div></section>
+    <section class="panel stack"><h3>О лаунчере</h3><dl class="kv"><dt>Версия</dt><dd>mcLauncher <span data-launcher-version>${e(s.release.current)}</span></dd><dt>Система</dt><dd>${e(osName(s.os))}</dd><dt>Лицензия</dt><dd>GPL-3.0</dd></dl><div class="actions">${btn("open-site", icon("globe") + "mcDev")}${btn("open-launcher-page", icon("download") + "Страница лаунчера")}${btn("licenses", icon("book") + "Лицензии")}</div><div id="about-update-slot"></div></section>
   </div></div>`;
   window.voice?.listDevices($("#mic-device"));
   storagePanel();
@@ -2101,7 +2103,7 @@ function settingsView() {
 }
 
 /* ——— Music in the game ———
-   The computer tells the launcher what plays, and the launcher tells the island of Forum Client
+   The computer tells the launcher what plays, and the launcher tells the island of mcDev Client
    (music.rs). On Android the game asks the system by itself, once the player allows it. */
 async function musicPanel() {
   const seq = s.viewSeq;
@@ -2116,7 +2118,7 @@ async function musicPanel() {
   if (s.os === "android") {
     box.innerHTML = m.access
       ? line("Android разрешил", "Игра увидит трек из любого плеера")
-      : `${line("Нужен доступ к уведомлениям", "Android показывает плееры только приложениям с таким доступом. Сами уведомления Forum не читает.")}<div class="actions">${btn("music-access", icon("settings") + "Дать доступ", "primary")}</div>${note("Если переключатель не нажимается, откройте в Android сведения о приложении Forum Launcher, нажмите ⋮ и разрешите ограниченные настройки.")}`;
+      : `${line("Нужен доступ к уведомлениям", "Android показывает плееры только приложениям с таким доступом. Сами уведомления mcLauncher не читает.")}<div class="actions">${btn("music-access", icon("settings") + "Дать доступ", "primary")}</div>${note("Если переключатель не нажимается, откройте в Android сведения о приложении mcLauncher, нажмите ⋮ и разрешите ограниченные настройки.")}`;
     return;
   }
   const now = m.now;
@@ -2124,7 +2126,7 @@ async function musicPanel() {
     (now.state === "track"
       ? line(e(now.title), e([now.playing ? "" : "Пауза", now.artist, now.app].filter(Boolean).join(" · ")))
       : line("Сейчас тихо", s.os === "macos" ? "Включите «Музыку» или Spotify и разрешите лаунчеру управлять ими: о других плеерах macOS программам не рассказывает" : "Включите музыку в любом плеере, и она появится здесь и в игре")) +
-    note(m.game ? "Игра с Forum Client подключена." : "Игра с Forum Client пока не подключена.");
+    note(m.game ? "Игра с mcDev Client подключена." : "Игра с mcDev Client пока не подключена.");
 }
 // Another program has started to play, or the settings of Android have let the game listen.
 for (const back of ["focus", "visibilitychange"])
@@ -2213,7 +2215,7 @@ async function offerInstall() {
   if (!p.supported || p.installed) return;
   store("install-offer", Date.now() + 14 * 24 * 3600 * 1000);
   dialog(
-    p.installed_elsewhere ? "Лаунчер уже установлен" : "Установить Forum Launcher?",
+    p.installed_elsewhere ? "Лаунчер уже установлен" : "Установить mcLauncher?",
     p.installed_elsewhere
       ? `<div class="stack">${tongue.ask("install-offer")}<p>На компьютере есть установленный лаунчер, а эта копия запущена из другой папки:</p><p class="faint">${e(p.exe)}</p><div class="actions">${btn("open-installed", icon("play") + "Открыть установленный", "primary")}${btn("install-launcher", icon("download") + "Заменить этой версией")}${btn("dialog-close", "Остаться здесь", "ghost")}</div></div>`
       : `<div class="stack">${tongue.ask("install-offer")}<p>${p.temporary ? "Лаунчер открыт прямо из архива: Windows удалит эту копию вместе с временной папкой." : "Лаунчер запущен из папки, которую легко потерять."}</p><p>Установка скопирует его в папку программ и добавит ярлыки на рабочий стол и в меню «Пуск». Права администратора не нужны, обновления будут приходить сами, профили и миры останутся на месте.</p><div class="actions">${btn("install-launcher", icon("download") + "Установить", "primary")}${btn("dialog-close", "Не сейчас", "ghost")}</div></div>`,
@@ -2334,20 +2336,23 @@ const osName = (os) =>
 async function deepLink(raw) {
   // Older Android WebViews expose an empty URL.host for non-HTTP schemes.
   if (typeof raw !== "string") return;
-  // A friend's world opened through the forum: forumcraft://play/K7Q2MX-<secret>
-  const world = /^forumcraft:\/\/play\/([a-z0-9]{6}(?:-[a-f0-9]{16})?)\/?$/i.exec(raw.trim());
+  // Links given out before 2.1.0 begin with forumcraft.
+  const link = /^(?:mcdev|forumcraft):\/\/(.+)$/i.exec(raw.trim())?.[1];
+  if (!link) return;
+  // A friend's world opened through the site: mcdev://play/K7Q2MX-<secret>
+  const world = /^play\/([a-z0-9]{6}(?:-[a-f0-9]{16})?)\/?$/i.exec(link);
   if (world) return window.social?.enterWorld(world[1]);
   // "Войти" inside the game: the account page, and the game gets the account when it is there.
-  if (/^forumcraft:\/\/account\/?$/i.test(raw.trim())) {
+  if (/^account\/?$/i.test(link)) {
     await navigate("account");
     return window.social?.lend();
   }
-  // The pages of the forum about films: the recordings, or a film about one server.
-  const film = /^forumcraft:\/\/films(?:\/([1-9]\d{0,14}))?\/?$/i.exec(raw.trim());
+  // The pages of the site about films: the recordings, or a film about one server.
+  const film = /^films(?:\/([1-9]\d{0,14}))?\/?$/i.exec(link);
   if (film) return films.wanted(film[1]);
-  const program = /^forumcraft:\/\/app\/([a-z0-9-]{3,40})\/?$/i.exec(raw.trim());
+  const program = /^app\/([a-z0-9-]{3,40})\/?$/i.exec(link);
   if (program) return openApp(program[1].toLowerCase());
-  const route = /^forumcraft:\/\/(server|resource|link|voice|friend|qr)\/([a-z0-9]+)$/i.exec(raw.trim());
+  const route = /^(server|resource|link|voice|friend|qr)\/([a-z0-9]+)$/i.exec(link);
   if (!route) return;
   const kind = route[1].toLowerCase();
   const value = route[2];
@@ -2361,10 +2366,10 @@ async function deepLink(raw) {
   }
   if (kind === "qr") {
     if (!/^[\da-f]{64}$/i.test(value)) return;
-    if (!s.user) throw Error("Сначала подключите аккаунт форума в этом лаунчере");
+    if (!s.user) throw Error("Сначала подключите аккаунт mcDev в этом лаунчере");
     dialog(
       "Вход на сайте",
-      `<div class="stack"><p>Войти на сайте forum-minecraft.ru как <b>${e(s.user)}</b> на устройстве, где показан QR-код?</p><p class="faint" data-css="font-size:13px">Подтверждайте, только если QR-код на вашем экране и вход начинали вы.</p><div class="actions">${btn("qr-approve", icon("check") + "Войти", "primary")}${btn("qr-deny", "Это не я", "ghost")}</div></div>`,
+      `<div class="stack"><p>Войти на сайте mcDev как <b>${e(s.user)}</b> на устройстве, где показан QR-код?</p><p class="faint" data-css="font-size:13px">Подтверждайте, только если QR-код на вашем экране и вход начинали вы.</p><div class="actions">${btn("qr-approve", icon("check") + "Войти", "primary")}${btn("qr-deny", "Это не я", "ghost")}</div></div>`,
     );
     s.qrKey = value;
     return;
@@ -2378,7 +2383,7 @@ async function deepLink(raw) {
   const tab = kind === "server" ? "servers" : "catalog";
   if ((await navigate(tab)) === false) return;
   const r = await invoke("browse", { section: tab, query: { id: Number(value) } });
-  if (!r.items?.length) throw Error("Публикация недоступна на форуме");
+  if (!r.items?.length) throw Error("Публикация недоступна на mcDev");
   if (tab === "servers") serverDialog(r.items[0], "page");
   else await resourceDialog(r.items[0]);
 }
@@ -2428,7 +2433,7 @@ document.addEventListener(
   },
   true,
 );
-// A typed address is checked through the forum a moment after typing stops: whether the
+// A typed address is checked through the site a moment after typing stops: whether the
 // server answers, what it runs, and which profile can join it.
 function checkAddressSoon(raw) {
   clearTimeout(s.addressTimer);
@@ -2877,7 +2882,7 @@ document.addEventListener("click", async (ev) => {
       }
       case "copy-connect":
         await navigator.clipboard.writeText(localStorage.getItem("connect-link") || connectURL());
-        toast("Ссылка скопирована. Откройте её в браузере, войдите на форум и нажмите «Подключить».");
+        toast("Ссылка скопирована. Откройте её в браузере, войдите на mcDev и нажмите «Подключить».");
         break;
       case "qr-approve":
       case "qr-deny": {
@@ -2918,7 +2923,7 @@ document.addEventListener("click", async (ev) => {
         localStorage.removeItem("forum-user");
         window.social?.reset();
         await navigate("account");
-        toast("Аккаунт форума отвязан");
+        toast("Аккаунт mcDev отвязан");
         break;
       case "voice":
         window.voice?.toggle();
@@ -2975,11 +2980,11 @@ document.addEventListener("click", async (ev) => {
       case "licenses":
         dialog(
           "Лицензии",
-          `<div class="stack"><p>Forum Launcher распространяется по лицензии GPL-3.0. В нём есть код других проектов с той же лицензией: Millida Launcher, CustomSkinLoader и компоненты Android-версии из Zalith Launcher. Авторы и источники перечислены в файле NOTICE рядом с программой.</p><p class="faint">Лицензия даёт право получить исходный код этой версии лаунчера. Архив большой — около 0,5 ГБ.</p><div class="actions">${btn("source-archive", icon("download") + "Скачать исходный код")}</div></div>`,
+          `<div class="stack"><p>mcLauncher распространяется по лицензии GPL-3.0. В нём есть код других проектов с той же лицензией: Millida Launcher, CustomSkinLoader и компоненты Android-версии из Zalith Launcher. Авторы и источники перечислены в файле NOTICE рядом с программой.</p><p class="faint">Лицензия даёт право получить исходный код этой версии лаунчера. Архив большой — около 0,5 ГБ.</p><div class="actions">${btn("source-archive", icon("download") + "Скачать исходный код")}</div></div>`,
         );
         break;
       case "source-archive":
-        await openSite("/launcher/download/Forum-Launcher-source.tar.gz");
+        await openSite("/launcher/download/mcLauncher-source.tar.gz");
         break;
       default:
         if (window.lobbyAction) await window.lobbyAction(b);
@@ -3187,7 +3192,7 @@ async function welcome(linked, ready) {
   await offerInstall().catch(() => {});
   await closed($("#dialog"));
   const begin = async () => {
-    status("Готовим Forum Client…");
+    status("Готовим mcDev Client…");
     await ready;
     play();
   };
@@ -3256,7 +3261,7 @@ async function start() {
   for (const u of links || []) await deepLink(u);
   if (s.fingerprint) startPairing();
   if (s.user) verifyAccount().catch(() => {});
-  // The forum counts open launchers for its statistics: the request carries only the
+  // The site counts open launchers for its statistics: the request carries only the
   // launcher version and system, and is repeated while the launcher stays open.
   const presence = () => invoke("browse", { section: "presence", query: {} }).catch(() => {});
   presence();

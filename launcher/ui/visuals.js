@@ -28,17 +28,17 @@ const visuals = {
   // profile → FPS mode last switched on.
   boost: visLoad("visual-boost", {}),
   // profile → what that mode has changed: the settings before it (was) and by it (put), the modules
-  // it switched off and the packs it brought, and whether it took off «Forum Visuals».
+  // it switched off and the packs it brought, and whether it took off «mcDev Visuals».
   before: visLoad("visual-before", {}),
   // How the launcher starts the game: above background programs and on the stronger card,
   // and on a phone the size of the picture in percent (0 is auto) and the screen's full rate.
   speed: { priority: false, gpu: false, smooth: false, picture: 0, full: false, ...visLoad("visual-speed", {}) },
-  // Configs saved here without an account; with one, the forum keeps them.
+  // Configs saved here without an account; with one, the site keeps them.
   guestConfigs: visLoad("visual-configs", []),
   configs: [],
   synced: "",
   cat: visLoad("visual-cat", "forum"),
-  // Forum Client in the chosen profile, as the launcher last found it.
+  // mcDev Client in the chosen profile, as the launcher last found it.
   client: null,
   clientFor: "",
   q: "",
@@ -59,7 +59,7 @@ const VIS_SLOTS = [
   { slot: "dusk", title: "Рассвет и закат", icon: "sunset", hint: "Пока солнце у горизонта" },
   { slot: "night", title: "Ночь", icon: "moon", hint: "От сумерек до рассвета" },
 ];
-// The groups launcher 1.0.1 knew, for a forum that does not describe them yet.
+// The groups launcher 1.0.1 knew, for a site that does not describe them yet.
 const VIS_GROUPS = [
   { id: "sky", title: "Небо, туман и частицы", icon: "cloud" },
   { id: "effects", title: "Прыжки, шляпы и следы", icon: "hat" },
@@ -72,7 +72,7 @@ const VIS_SIDE = 15;
 const VIS_CROSS_MODULES = ["obfJASPU", "zLAdIOH7"];
 const visPct = (v) => `${Math.round(Number(v) * 100)}%`;
 // Game settings the hub may change, with the values the game accepts. The
-// launcher core and the forum check the same list.
+// launcher core and the site check the same list.
 const VIS_OPTIONS = [
   { k: "renderDistance", t: "Дальность прорисовки", type: "int", min: 2, max: 32, step: 1, def: "12", fmt: (v) => `${v} чанков` },
   { k: "simulationDistance", t: "Дальность симуляции", type: "int", min: 5, max: 32, step: 1, def: "12", fmt: (v) => `${v} чанков` },
@@ -461,7 +461,7 @@ function visHardwareLine(hw) {
 }
 
 /* ——— Configs ———
-   A config holds modules, game settings, the Forum Visuals choice and the FPS
+   A config holds modules, game settings, the mcDev Visuals choice and the FPS
    mode. Codes carry it as text, so a friend can paste it into their launcher. */
 const visNow = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
 function visSnapshot(p, name) {
@@ -605,8 +605,8 @@ async function visModeBack(p, next = {}) {
     if (off.has("sky")) mode.pack = true;
     else
       await visPack(p).then(
-        () => returned.push("Forum Visuals"),
-        () => failed.push("Forum Visuals"),
+        () => returned.push("mcDev Visuals"),
+        () => failed.push("mcDev Visuals"),
       );
   }
   await visDisk(p, true).catch(() => []);
@@ -633,7 +633,7 @@ async function visApplySet(set, p, exact, title) {
         showActivity(`${title}: выключаем «${sw.title}»…`);
         await visTurnOff(sw, p).catch(() => skipped.push(sw.title));
       }
-  // A mode for weak computers switches off whole groups and the Forum Visuals pack.
+  // A mode for weak computers switches off whole groups and the mcDev Visuals pack.
   const off = new Set(set.off || []);
   const dropped = [];
   if (off.size) {
@@ -651,14 +651,14 @@ async function visApplySet(set, p, exact, title) {
         if (mode && !mode.off.includes(sw.key)) mode.off.push(sw.key);
       }
     visSave();
-    if (off.has("sky") && disk.some((f) => f.folder === "resourcepacks" && f.file === "forum-visuals.zip" && f.selected)) {
-      showActivity(`${title}: убираем «Forum Visuals»…`);
+    if (off.has("sky") && disk.some((f) => f.folder === "resourcepacks" && /^(?:mcdev|forum)-visuals\.zip$/.test(f.file) && f.selected)) {
+      showActivity(`${title}: убираем «mcDev Visuals»…`);
       await invoke("apply_visuals", { profile: p.id, choice: "" }).then(
         () => {
-          dropped.push("Forum Visuals");
+          dropped.push("mcDev Visuals");
           if (mode) mode.pack = true;
         },
-        () => skipped.push("Forum Visuals"),
+        () => skipped.push("mcDev Visuals"),
       );
     }
   }
@@ -783,11 +783,11 @@ async function visClientInfo(p) {
 }
 function visCats() {
   const groups = visuals.data.groups?.length ? visuals.data.groups : VIS_GROUPS;
-  const cats = [{ id: "forum", title: "Forum Client", icon: "sparkle", summary: "Наш мод: HUD, меню, эффекты боя, эмоции, гардероб, друзья и голос прямо в игре." }];
+  const cats = [{ id: "forum", title: "mcDev Client", icon: "sparkle", summary: "Наш мод: HUD, меню, эффекты боя, эмоции, гардероб, друзья и голос прямо в игре." }];
   for (const g of groups) {
     if (g.id === "sky") {
       cats.push({ id: "sky", group: "sky", title: "Небо и меню", icon: "cloud", summary: "Небо для дня, заката и ночи, фон главного меню и моды неба, тумана и частиц." });
-      cats.push({ id: "cross", title: "Прицел", icon: "crosshair", summary: "Нарисуйте прицел по клеткам: он ляжет в пакет Forum Visuals вместе с небом." });
+      cats.push({ id: "cross", title: "Прицел", icon: "crosshair", summary: "Нарисуйте прицел по клеткам: он ляжет в пакет mcDev Visuals вместе с небом." });
     } else cats.push({ id: g.id, group: g.id, title: g.title, icon: g.icon || "sparkle", summary: g.summary || "" });
   }
   cats.push({ id: "game", title: "Настройки игры", icon: "sliders", summary: "Дальность, графика, поле зрения, яркость и эффекты камеры — прямо в файл настроек профиля." });
@@ -811,9 +811,9 @@ function visRender() {
     <section class="hub-top panel">
       ${visPan(hero, "hub-sky")}
       <div class="hub-top-copy">
-        <span class="eyebrow">${icon("sparkle")}Forum Client</span>
+        <span class="eyebrow">${icon("sparkle")}mcDev Client</span>
         <h2>Центр клиента</h2>
-        <p>Forum Client — наш мод для Minecraft: HUD, прозрачное меню, эффекты боя, гардероб, друзья и голос прямо в игре. Рядом ускорение FPS, шейдеры, небо и интерфейс из каталога форума: включаются по одному или наборами, конфиги хранятся в аккаунте.</p>
+        <p>mcDev Client — наш мод для Minecraft: HUD, прозрачное меню, эффекты боя, гардероб, друзья и голос прямо в игре. Рядом ускорение FPS, шейдеры, небо и интерфейс из каталога mcDev: включаются по одному или наборами, конфиги хранятся в аккаунте.</p>
         <span class="hub-fair">${icon("shield")}Функции, которые запрещает часть серверов, выключены и помечены «возможен бан»</span>
       </div>
       <div class="hub-top-side">
@@ -870,7 +870,7 @@ const VIS_CLIENT_FEATURES = [
   ["layout", "HUD", "Цель, мини-карта, броня, эффекты и таймеры. Части экрана перетаскиваются, меняют размер и цвет."],
   ["zap", "Бой и камера", "Урон цифрами, метка на цели, цвет удара, эффект победы, положение рук и предметов."],
   ["globe", "Мир", "Своё время суток и погода, частицы, анимация блоков, приближение. Физику блоков и мобов включают отдельно."],
-  ["smile", "Облик, эмоции, граффити", "Гардероб меняет персонажа прямо на сервере. Клавиша B открывает колесо эмоций, N — граффити на стенах. Их видят игроки с Forum Client."],
+  ["smile", "Облик, эмоции, граффити", "Гардероб меняет персонажа прямо на сервере. Клавиша B открывает колесо эмоций, N — граффити на стенах. Их видят игроки с mcDev Client."],
   ["users", "Друзья и голос", "Заявка в друзья клавишей H, чаты, голосовая комната лаунчера и вход в мир друга из меню игры."],
 ];
 function visClientSection(p) {
@@ -879,12 +879,12 @@ function visClientSection(p) {
   const fair = `<p class="hub-fair">${icon("shield")}Радар, контур игроков, предсказание полёта и автопомощь выключены и помечены «возможен бан». Прежде чем включать их, прочитайте правила сервера.</p>`;
   let state;
   if (!info) state = `<p class="muted">Проверяем профиль…</p>`;
-  else if (info.error) state = `<p class="hub-reason">Не удалось узнать о Forum Client: ${e(info.error)}</p>`;
+  else if (info.error) state = `<p class="hub-reason">Не удалось узнать о mcDev Client: ${e(info.error)}</p>`;
   else if (!info.fits)
-    state = `<div class="fc-state"><div><h3>Forum Client работает в профилях Fabric ${e(info.minecraft)}</h3><p class="muted">Профиль «${e(p.name)}» — ${e(p.game)} · ${e(loaders[p.loader] || p.loader)}. Создайте отдельный профиль: мод и Fabric API поставятся сами при первом запуске.</p></div>${btn("hub-client-new", icon("plus") + `Профиль Fabric ${e(info.minecraft)}`, "primary")}</div>`;
+    state = `<div class="fc-state"><div><h3>mcDev Client работает в профилях Fabric ${e(info.minecraft)}</h3><p class="muted">Профиль «${e(p.name)}» — ${e(p.game)} · ${e(loaders[p.loader] || p.loader)}. Создайте отдельный профиль: мод и Fabric API поставятся сами при первом запуске.</p></div>${btn("hub-client-new", icon("plus") + `Профиль Fabric ${e(info.minecraft)}`, "primary")}</div>`;
   else {
     const status = !info.enabled ? "Выключен в этом профиле" : info.installed ? `Включён · версия ${e(info.version)}` : "Поставится вместе с Fabric API при запуске игры";
-    state = `<div class="fc-state"><div><h3>${icon(info.enabled ? "check" : "minus")}${e(status)}</h3><p class="muted">${s.user ? "Аккаунт форума подключён: игроки с Forum Client увидят ваш бейдж, образ и вещи гардероба." : "Войдите в аккаунт форума, чтобы другие видели ваш бейдж и образ. Без входа мод показывает образы остальных."}</p></div><button type="button" class="hub-toggle" role="switch" aria-checked="${info.enabled}" aria-label="Forum Client" data-hub-client="${info.enabled ? "off" : "on"}"><span></span></button></div>`;
+    state = `<div class="fc-state"><div><h3>${icon(info.enabled ? "check" : "minus")}${e(status)}</h3><p class="muted">${s.user ? "Аккаунт mcDev подключён: игроки с mcDev Client увидят ваш бейдж, образ и вещи гардероба." : "Войдите в аккаунт mcDev, чтобы другие видели ваш бейдж и образ. Без входа мод показывает образы остальных."}</p></div><button type="button" class="hub-toggle" role="switch" aria-checked="${info.enabled}" aria-label="mcDev Client" data-hub-client="${info.enabled ? "off" : "on"}"><span></span></button></div>`;
   }
   // The player as the others see them: with everything worn, on the scene of the lobby.
   const scene = `<div class="fc-scene">${backdrop.html()}${dresser.html("Ваш персонаж с надетыми вещами. Перетащите, чтобы повернуть")}${dresser.acts()}</div>`;
@@ -921,7 +921,7 @@ function visBoostSection(p) {
   const boosters = visuals.data.boosters || [];
   if (!boosters.length) return "";
   const current = visuals.boost[p.id] || "";
-  // A forum that does not offer the potato mode yet suggests the fastest it has.
+  // A site that does not offer the potato mode yet suggests the fastest it has.
   const rec = boosters.find((b) => b.id === hw.mode) || boosters.find((b) => b.id === "max") || boosters[0];
   const offName = (id) => VIS_OFF_NAMES[id] || ((visuals.data.groups || VIS_GROUPS).find((g) => g.id === id)?.title || id).toLowerCase();
   const facts = (b) => {
@@ -1071,7 +1071,7 @@ function visConfigsSection(p) {
     .join("");
   return `<div class="hub-sub"><h3>${icon("sparkles")}Готовые наборы</h3><p class="muted">Добавляют свои модули и настройки, остальное в профиле не меняется.</p></div>
   <div class="hub-presets">${presets.map(presetCard).join("")}</div>
-  <div class="hub-sub"><h3>${icon("save")}Мои конфиги</h3><p class="muted">${s.user ? "Хранятся в аккаунте форума и доступны на всех устройствах, где вы вошли." : "Хранятся на этом устройстве. Войдите в аккаунт форума, чтобы они были на всех устройствах."} Конфиг включает ровно свои модули и выключает остальные модули центра.</p></div>
+  <div class="hub-sub"><h3>${icon("save")}Мои конфиги</h3><p class="muted">${s.user ? "Хранятся в аккаунте mcDev и доступны на всех устройствах, где вы вошли." : "Хранятся на этом устройстве. Войдите в аккаунт mcDev, чтобы они были на всех устройствах."} Конфиг включает ровно свои модули и выключает остальные модули центра.</p></div>
   <form class="hub-config-new panel" id="hub-config-form"><input id="hub-config-name" maxlength="40" required placeholder="Название, например «PvP на ноутбуке»" aria-label="Название конфига"><button type="submit" class="btn primary" ${p ? "" : "disabled"}>${icon("save")}Сохранить профиль как конфиг</button></form>
   <div class="hub-config-list">${mine || `<p class="muted">Пока пусто. Настройте модули и сохраните — или вставьте код друга ниже.</p>`}</div>
   <form class="hub-config-new panel" id="hub-import-form"><input id="hub-import-code" required spellcheck="false" autocomplete="off" placeholder="Код конфига: FC1-…" aria-label="Код конфига"><button type="submit" class="btn">${icon("plus")}Добавить по коду</button></form>`;
@@ -1081,7 +1081,7 @@ function visAnswer(p) {
   const q = visuals.q.trim();
   const parts = [];
   if (VIS_CHEATS.test(q))
-    parts.push(`<div class="hub-warn panel">${icon("shield")}<div><strong>Читов здесь нет</strong><p>Наводки, подсветки сквозь стены, автокликера и полёта в центре клиента не будет. В самом Forum Client есть функции, которые разрешают не все серверы: контур видимых игроков, радар, быстрая смена предметов. Они выключены и помечены «возможен бан». Ниже — модули по теме.</p></div></div>`);
+    parts.push(`<div class="hub-warn panel">${icon("shield")}<div><strong>Читов здесь нет</strong><p>Наводки, подсветки сквозь стены, автокликера и полёта в центре клиента не будет. В самом mcDev Client есть функции, которые разрешают не все серверы: контур видимых игроков, радар, быстрая смена предметов. Они выключены и помечены «возможен бан». Ниже — модули по теме.</p></div></div>`);
   const cats = visCats();
   const actions = [];
   for (const it of VIS_INTENTS.filter((x) => x.re.test(q))) {
@@ -1095,7 +1095,7 @@ function visAnswer(p) {
     if (preset && p)
       actions.push(`<article class="hub-suggest">${icon(preset.icon || "sparkle")}<div><strong>Набор «${e(preset.title)}»</strong><small>${e(preset.summary)}</small></div><button type="button" class="btn small primary" data-hub-preset="${e(preset.id)}">Добавить</button></article>`);
     if (it.wardrobe)
-      actions.push(`<article class="hub-suggest">${icon("shirt")}<div><strong>Гардероб</strong><small>Плащи, шляпы и скины форума видны другим игрокам с лаунчером.</small></div><button type="button" class="btn small" data-nav="wardrobe">Открыть</button></article>`);
+      actions.push(`<article class="hub-suggest">${icon("shirt")}<div><strong>Гардероб</strong><small>Плащи, шляпы и скины mcDev видны другим игрокам с лаунчером.</small></div><button type="button" class="btn small" data-nav="wardrobe">Открыть</button></article>`);
     const cat = cats.find((c) => c.id === it.cat);
     if (cat)
       actions.push(`<article class="hub-suggest">${icon(cat.icon)}<div><strong>${e(cat.title)}</strong><small>${e(cat.summary || "Раздел центра клиента")}</small></div><button type="button" class="btn small" data-hub-cat="${cat.id}">Открыть раздел</button></article>`);
@@ -1120,7 +1120,7 @@ function visNote(p) {
           ? "Мод неба Nuit уже стоит в профиле."
           : s.user
           ? "Для неба лаунчер поставит мод Nuit."
-          : "Для неба нужен мод Nuit: войдите в аккаунт форума, и лаунчер поставит его сам."
+          : "Для неба нужен мод Nuit: войдите в аккаунт mcDev, и лаунчер поставит его сам."
         : `Небо работает в профилях Fabric, Quilt и NeoForge на ${visuals.data.sky_games.join(", ")}. В «${p.name}» сработают фон меню и прицел.`,
     );
   }
@@ -1222,10 +1222,10 @@ function visMirrored(i) {
   return [...new Set([y * VIS_SIDE + x, y * VIS_SIDE + m - x, (m - y) * VIS_SIDE + x, (m - y) * VIS_SIDE + m - x])];
 }
 
-// Builds Forum Visuals for the profile and lists it above the other packs; the
+// Builds mcDev Visuals for the profile and lists it above the other packs; the
 // sky also needs the Nuit mod, which comes along when the profile can run it.
 async function visPack(p) {
-  showActivity("Собираем «Forum Visuals»…");
+  showActivity("Собираем «mcDev Visuals»…");
   const name = await invoke("apply_visuals", { profile: p.id, choice: visQuery() });
   const c = visuals.choice;
   const nuit = visSwitch(VIS_NUIT);
@@ -1261,13 +1261,13 @@ async function visRemove() {
   if (!p) return;
   await job(async () => {
     const name = await invoke("apply_visuals", { profile: p.id, choice: "" });
-    toast(`«Forum Visuals» убран из профиля «${name}». Мод неба выключается в списке модулей.`);
+    toast(`«mcDev Visuals» убран из профиля «${name}». Мод неба выключается в списке модулей.`);
   });
 }
 function visPremium(t) {
   dialog(
     "Тема Premium",
-    `<div class="stack">${visPan(t.id, "dialog-sky")}<p><strong>${e(t.title)}</strong> входит в Premium. Это разовая покупка на форуме: все файлы премиум-раздела и премиум-темы визуалов без подписки и автосписаний.</p><div class="actions">${btn("visual-premium", icon("crown") + "Открыть Premium на форуме", "primary")}${btn("close", "Выбрать другую тему")}</div></div>`,
+    `<div class="stack">${visPan(t.id, "dialog-sky")}<p><strong>${e(t.title)}</strong> входит в Premium. Это разовая покупка на mcDev: все файлы премиум-раздела и премиум-темы визуалов без подписки и автосписаний.</p><div class="actions">${btn("visual-premium", icon("crown") + "Открыть Premium на mcDev", "primary")}${btn("close", "Выбрать другую тему")}</div></div>`,
   );
 }
 function visShare(c) {
@@ -1300,11 +1300,11 @@ document.addEventListener("click", async (ev) => {
     if (!p) return;
     const on = b.dataset.hubClient === "on";
     await job(async () => {
-      showActivity(on ? "Ставим Forum Client и Fabric API…" : "Убираем Forum Client из профиля…");
+      showActivity(on ? "Ставим mcDev Client и Fabric API…" : "Убираем mcDev Client из профиля…");
       await invoke("set_client", { profile: p.id, on });
       await visClientInfo(p);
       visuals.disk = null;
-      toast(on ? `Forum Client включён в профиле «${p.name}». ${clientKeys()}` : `Forum Client убран из профиля «${p.name}»`);
+      toast(on ? `mcDev Client включён в профиле «${p.name}». ${clientKeys()}` : `mcDev Client убран из профиля «${p.name}»`);
     });
     visRender();
     return;
@@ -1414,11 +1414,11 @@ document.addEventListener("click", async (ev) => {
       if (!mc) return;
       await job(async () => {
         showActivity(`Создаём профиль Fabric ${mc}…`);
-        const made = await invoke("create_profile", { name: `Forum Client ${mc}`, game: mc, loader: "fabric" });
+        const made = await invoke("create_profile", { name: `mcDev Client ${mc}`, game: mc, loader: "fabric" });
         await profiles();
         setActive(made.id);
         await visClientInfo(made);
-        toast(`Профиль «${made.name}» создан. Forum Client поставится при первом запуске.`);
+        toast(`Профиль «${made.name}» создан. mcDev Client поставится при первом запуске.`);
       });
       visRender();
       return;

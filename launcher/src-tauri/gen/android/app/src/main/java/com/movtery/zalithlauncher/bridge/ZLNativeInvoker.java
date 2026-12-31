@@ -15,8 +15,9 @@ public final class ZLNativeInvoker {
         GameActivity activity = CallbackBridge.activity;
         if (activity == null || value == null) return;
         Uri uri = Uri.parse(value);
-        // "Войти" and the like in the game open the launcher: no other app gets such a link.
-        boolean ours = "forumcraft".equals(uri.getScheme());
+        // "Войти" and the like in the game open the launcher: no other app gets such a link. A mod
+        // before 2.7.0 says forumcraft.
+        boolean ours = "mcdev".equals(uri.getScheme()) || "forumcraft".equals(uri.getScheme());
         if (uri.getHost() == null || !ours && !"https".equals(uri.getScheme())) return;
         Intent intent = new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (ours) intent.setPackage(activity.getPackageName());

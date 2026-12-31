@@ -11,7 +11,7 @@ fn open(w: u32, h: u32) -> Open {
 fn the_word_is_looked_for_first() {
     let words = |all: &[&str]| given(all.iter().map(|w| w.to_string()));
     assert_eq!(words(&[]), None);
-    assert_eq!(words(&["forum-launcher://login"]), None);
+    assert_eq!(words(&["mcdev://login"]), None);
     assert_eq!(words(&["--film", "C:\\films"]), None);
     let given = words(&["--film", "C:\\films", "C:\\temp", "--skip", "AMD", "--voice", "{1}", "--skip", "Intel", "--new", "1"]).unwrap();
     assert_eq!(given, Given { films: "C:\\films".into(), temp: "C:\\temp".into(), skip: vec!["AMD".into(), "Intel".into()], voice: Some("{1}".into()) });

@@ -30,7 +30,7 @@ pub fn wide(text: &str) -> Vec<u16> {
 }
 
 fn ask(text: &str, kind: u32) -> bool {
-    titled("Forum Launcher", text, kind)
+    titled("mcLauncher", text, kind)
 }
 
 pub fn titled(title: &str, text: &str, kind: u32) -> bool {
@@ -118,7 +118,7 @@ const MEASURES: [(&str, &str); 2] = [
 /// drawn by the processor.
 pub const PLAIN: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-gpu --enable-unsafe-swiftshader";
 /// What the earlier tries of this start ran into.
-const TOLD: &str = "FORUM_WINDOW";
+const TOLD: &str = "MCDEV_WINDOW";
 const NOTE: &str = "Окно не открылось: WebView2 не отвечает";
 
 /// How many of the measures this try has.
@@ -154,7 +154,7 @@ fn reopen(said: &str) -> bool {
 }
 
 /// What the player or Windows has started the launcher with, without its own words to itself.
-fn own_args(given: impl Iterator<Item = OsString>) -> Vec<OsString> {
+pub fn own_args(given: impl Iterator<Item = OsString>) -> Vec<OsString> {
     let mut given = given;
     let mut own = Vec::new();
     while let Some(arg) = given.next() {
@@ -259,7 +259,7 @@ pub fn watch() {
     });
 }
 
-const TITLE: &str = "Forum Launcher открывается";
+const TITLE: &str = "mcLauncher открывается";
 
 fn close_question() {
     let title = wide(TITLE);
@@ -418,7 +418,7 @@ const UNREACHED: u32 = 0x8004_0708;
 
 /// Fetches the installer and waits until it has done its work; it shows the progress itself.
 fn bring() -> Result<(), String> {
-    let dir = std::env::temp_dir().join(format!("forum-webview2-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("mcdev-webview2-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("MicrosoftEdgeWebview2Setup.exe");
     let done = tauri::async_runtime::block_on(fetch(INSTALLER, &file)).and_then(|()| {
@@ -490,7 +490,7 @@ mod tests {
     #[test]
     fn the_next_try_gets_only_what_the_player_has_given() {
         let given = |words: &[&str]| own_args(words.iter().map(OsString::from)).into_iter().map(|a| a.into_string().unwrap()).collect::<Vec<_>>();
-        assert_eq!(given(&["forumcraft://join/7", "--fresh-window", "--after", "12", "--after", "9"]), ["forumcraft://join/7"]);
+        assert_eq!(given(&["mcdev://join/7", "--fresh-window", "--after", "12", "--after", "9"]), ["mcdev://join/7"]);
         assert!(given(&["--after"]).is_empty() && given(&[]).is_empty());
     }
 
@@ -516,7 +516,7 @@ mod tests {
     #[test]
     #[ignore = "asks Microsoft"]
     fn the_installer_is_where_it_was() {
-        let file = std::env::temp_dir().join("forum-webview2-test.exe");
+        let file = std::env::temp_dir().join("mcdev-webview2-test.exe");
         tauri::async_runtime::block_on(fetch(INSTALLER, &file)).unwrap();
         assert!(std::fs::metadata(&file).unwrap().len() > 500_000);
         std::fs::remove_file(file).unwrap();

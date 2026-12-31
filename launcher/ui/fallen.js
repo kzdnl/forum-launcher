@@ -28,7 +28,7 @@ const fallen = (() => {
   }
   // Whether the log may go to the support. The window about the fall and the letter written from
   // it show the same switch, and what it says holds at once: either of them may be closed before
-  // the forum has answered.
+  // the site has answered.
   const lets = () => !last || last.letter !== false || last.waits || last.sent > 0;
   async function allow(on) {
     if (!open || !last || last.letter === null || last.waits || last.sent) return;
@@ -43,7 +43,7 @@ const fallen = (() => {
     const [title, text, side] = last.sent
       ? [`Поддержка получила журнал, обращение №${last.sent}`, s.user ? "Ответ придёт в чат" : "Чтобы получить ответ, войдите в аккаунт", s.user ? button("chat", "Открыть чат") : ""]
       : last.waits
-        ? ["Журнал уйдёт в поддержку", "Сейчас нет связи с форумом. Отправим сами, как только она появится", ""]
+        ? ["Журнал уйдёт в поддержку", "Сейчас нет связи с mcDev. Отправим сами, как только она появится", ""]
         : ["Сообщить в поддержку", "Закроете это окно, и журнал вылета уйдёт сам. Ники, адреса и переписка в нём вырезаны", `<button type="button" class="hub-toggle" role="switch" aria-checked="${last.letter}" aria-label="Сообщить в поддержку" data-fallen="letter"><span></span></button>`];
     box.innerHTML = `<div class="space-row mem-row"><div class="space-text"><strong>${title}</strong><small>${text}</small></div>${side}</div>`;
     box.hidden = false;

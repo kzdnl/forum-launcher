@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const jdk = process.env.JAVA_HOME;
-const helper = fileURLToPath(new URL("../src-tauri/resources/forum-patience.jar", import.meta.url));
+const helper = fileURLToPath(new URL("../src-tauri/resources/mcdev-patience.jar", import.meta.url));
 
 // Shaped as the program that shows Classic and Infdev, and as their applet: written here, not taken from them.
 const WINDOW = `package net.minecraft.launchwrapper.injector;

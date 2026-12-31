@@ -20,6 +20,8 @@ mod work;
 mod faults;
 mod film;
 mod findings;
+#[cfg(desktop)]
+mod former;
 #[cfg(windows)]
 mod front;
 #[cfg(all(desktop, not(windows)))]
@@ -231,6 +233,7 @@ fn mobile(app: &AppHandle, cmd: &str, args: Value) -> Result<Value> {
 
 #[cfg(windows)]
 fn vault(key: &str) -> keyring::Result<keyring::Entry> {
+    // The name of the first launchers: the key of the player's sign-in lies under it.
     keyring::Entry::new("ru.forumminecraft.launcher", key)
 }
 fn secret(app: &AppHandle, key: &str) -> Result<Option<String>> {
@@ -594,7 +597,7 @@ async fn browse(
             q.append_pair("copy", "1");
         }
     }
-    // The session is sent only where the forum answers for the player: file lists, the
+    // The session is sent only where the site answers for the player: file lists, the
     // Premium themes of the visuals and whether the capes of the catalogue may be worn.
     let token = if matches!(section, "files" | "visuals" | "capes") {
         session(&app)?
@@ -700,7 +703,7 @@ async fn install_release(
     let into = profiles::read(&root(&app)?, &request.profile).ok();
     let going = into.iter().fold(faults::Note::new("install", "", ""), |note, p| note.of(p)).bringing(request.resource);
     let deed = deeds::Going::begin(&app, "install", into.as_ref()).bringing(request.resource, 0);
-    let busy = background::Busy::start(&app, "Установка в Forum Launcher").waited(&app, going);
+    let busy = background::Busy::start(&app, "Установка в mcLauncher").waited(&app, going);
     let progress = move |report: net::Report| {
         busy.report(&report);
         let _ = events.emit("progress", report);
@@ -845,7 +848,7 @@ async fn play(
     let job = state.work()?;
     let server = match (server_id, address.as_deref()) {
         // A server from the list has its address in the window too: it opens the game when
-        // the forum does not answer.
+        // the site does not answer.
         (Some(id), known) => match (game::server(&state.http, id, from.as_deref().unwrap_or_default()).await, known.map(game::Server::parse)) {
             (Err(_), Some(Ok(server))) => Some(server),
             (found, _) => Some(found?),
@@ -892,7 +895,7 @@ async fn play(
         };
         let account = token.as_deref().filter(|_| !beside);
         if let Err(e) = client::prepare(&progress, &state, &root, &selected, account).await {
-            let _ = app.emit("progress", format!("Forum Client пропущен: {e}"));
+            let _ = app.emit("progress", format!("mcDev Client пропущен: {e}"));
         }
     }
     // A game started with the account proves to worlds of friends who joins them.
@@ -908,6 +911,7 @@ async fn play(
             let worn = if shared {
                 appearance::wear(&root, &selected, &nick, look.as_ref())
             } else {
+                let _ = profiles::profile_dir(&root, &selected.id).and_then(|dir| visuals::settle(&dir.join(".minecraft")));
                 appearance::equip(&root, &selected, &nick, look.as_ref())
             };
             if let Err(e) = worn {
@@ -936,7 +940,7 @@ async fn play(
     }
     Ok(played?)
 }
-/// The forum's word for the player: without it the game does not get into a friend's world. A forum
+/// The site's word for the player: without it the game does not get into a friend's world. A site
 /// that is only being restarted is asked again; without the internet the game starts at once.
 async fn game_auth(http: &reqwest::Client, token: &str, nick: &str) -> Option<game::GameAuth> {
     for pause in [0, 1, 3] {
@@ -958,7 +962,7 @@ fn text(v: &Value, key: &str) -> String {
     v[key].as_str().unwrap_or_default().to_owned()
 }
 /// Opens the world the game opened to the network on `port` for friends: they come in
-/// through the forum, and the window hears of every guest.
+/// through the site, and the window hears of every guest.
 #[tauri::command]
 async fn world_open(
     app: AppHandle,
@@ -974,7 +978,7 @@ async fn world_open(
     if port == 0 {
         return Err("Сначала откройте мир для сети в игре".into());
     }
-    let token = session(&app)?.ok_or("Подключите аккаунт форума, чтобы звать друзей")?;
+    let token = session(&app)?.ok_or("Подключите аккаунт mcDev, чтобы звать друзей")?;
     let resource = resource.filter(|&r| r > 0).map(|r| r.to_string()).unwrap_or_default();
     // What a guest has to have. A world of an unknown profile opens without it.
     let root = root(&app)?;
@@ -1007,7 +1011,7 @@ async fn world_open(
     let opened = forum_reply(res).await?;
     let (room, key) = (text(&opened, "room"), text(&opened, "key"));
     if room.is_empty() || key.is_empty() {
-        return Err("Форум не открыл мир. Попробуйте ещё раз.".into());
+        return Err("mcDev не открыл мир. Попробуйте ещё раз.".into());
     }
     let (stop, stopped) = tokio::sync::watch::channel(());
     let busy = background::Busy::start(&app, "Мир открыт для друзей");
@@ -1050,7 +1054,7 @@ async fn world_close(app: AppHandle, state: State<'_, AppState>) -> Result<()> {
 /// which world it is and the local port the game joins.
 #[tauri::command]
 async fn world_join(app: AppHandle, state: State<'_, AppState>, link: String, host: Option<String>) -> Result<Value> {
-    let token = session(&app)?.ok_or("Подключите аккаунт форума, чтобы заходить в миры друзей")?;
+    let token = session(&app)?.ok_or("Подключите аккаунт mcDev, чтобы заходить в миры друзей")?;
     let link: String = link.trim().chars().take(300).collect();
     let host: String = host.unwrap_or_default().trim().chars().take(50).collect();
     let res = post(&state, "/api/launcher/relay/join", &[("room", link.as_str()), ("host", host.as_str()), ("peek", "1")], Some(&token)).await?;
@@ -1152,7 +1156,7 @@ async fn music_state(app: AppHandle) -> Result<Value> {
     #[cfg(desktop)]
     Ok(music::state(&app).await)
 }
-/// Opens the page of Android where the player lets Forum see what plays.
+/// Opens the page of Android where the player lets the launcher see what plays.
 #[tauri::command]
 fn music_access(app: AppHandle) -> Result<()> {
     #[cfg(target_os = "android")]
@@ -1160,7 +1164,7 @@ fn music_access(app: AppHandle) -> Result<()> {
     let _ = app;
     Ok(())
 }
-// What a guest may ask the forum for: the wardrobe, which the forum shows to
+// What a guest may ask the site for: the wardrobe, which the site shows to
 // everyone. Buying, wearing and every other path need the account.
 fn open_to_guests(method: &str, route: &str) -> bool {
     method == "GET"
@@ -1172,7 +1176,7 @@ fn open_to_guests(method: &str, route: &str) -> bool {
                 | "/api/launcher/server-check"
         )
 }
-// The interface reaches the forum only through this gate: launcher API paths,
+// The interface reaches the site only through this gate: launcher API paths,
 // the stored session, no redirects. Pairing and logout keep their own commands.
 #[tauri::command]
 async fn forum(
@@ -1190,17 +1194,17 @@ async fn forum(
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'/' | b'-' | b'_'))
         || matches!(route, "/api/launcher/exchange" | "/api/launcher/logout")
     {
-        return Err("Недоступный адрес форума".into());
+        return Err("Недоступный адрес mcDev".into());
     }
     let token = session(&app)?;
     if token.is_none() && !open_to_guests(&method, route) {
-        return Err("Подключите аккаунт форума".into());
+        return Err("Подключите аккаунт mcDev".into());
     }
     let res = match method.as_str() {
         "GET" => {
             let mut req = tongue::asked(net::pressed(state.http.get(net::site_url(&path)?)));
             if route.ends_with("/voice/poll") {
-                // The forum answers within half a minute; silence means the line is dead.
+                // The site answers within half a minute; silence means the line is dead.
                 req = req.timeout(std::time::Duration::from_secs(40));
             }
             if let Some(t) = &token {
@@ -1234,16 +1238,16 @@ async fn forum(
             let wait = std::time::Duration::from_secs(if live { 15 } else { 60 });
             tokio::time::timeout(wait, post(&state, &path, &pairs, token.as_deref()))
                 .await
-                .map_err(|_| "Форум не ответил. Проверьте интернет и попробуйте ещё раз")??
+                .map_err(|_| "mcDev не ответил. Проверьте интернет и попробуйте ещё раз")??
         }
         _ => return Err("Неизвестный метод".into()),
     };
     if res.status() == 401 {
-        return Err("Сессия форума истекла. Подключите аккаунт заново.".into());
+        return Err("Сессия mcDev истекла. Подключите аккаунт заново.".into());
     }
     forum_reply(res).await
 }
-/// Reads the forum's answer: a refusal comes back as its own words.
+/// Reads the site's answer: a refusal comes back as its own words.
 async fn forum_reply(res: reqwest::Response) -> Result<Value> {
     let status = res.status();
     if !status.is_success() && status.as_u16() < 500 {
@@ -1261,11 +1265,11 @@ async fn forum_reply(res: reqwest::Response) -> Result<Value> {
         if !text.is_empty() && text.chars().count() <= 200 && !text.starts_with('<') {
             return Err(text.to_string());
         }
-        return Err(format!("Форум отклонил запрос ({})", status.as_u16()));
+        return Err(format!("mcDev отклонил запрос ({})", status.as_u16()));
     }
     net::json(res).await
 }
-/// Sign-in by letter for a launcher that could not use the browser: the forum mails a
+/// Sign-in by letter for a launcher that could not use the browser: the site mails a
 /// code, and a signed-in device of the member may confirm the request instead.
 #[tauri::command]
 async fn email_code(state: State<'_, AppState>, email: String) -> Result<Value> {
@@ -1421,12 +1425,12 @@ pub fn run() {
                 std::process::exit(1);
             }
             if std::thread::current().id() == main {
-                webview::tell(&format!("Лаунчер не открылся.\n\n{info}\n\nПерезагрузите компьютер и попробуйте ещё раз. Если не поможет, пришлите снимок этого окна на forum-minecraft.ru/contact/."));
+                webview::tell(&format!("Лаунчер не открылся.\n\n{info}\n\nПерезагрузите компьютер и попробуйте ещё раз. Если не поможет, пришлите снимок этого окна на mcdev.su/contact/."));
             }
         }));
         webview::watch();
     }
-    // What stops the start is told to the forum: a program started by its icon has nobody to say it to.
+    // What stops the start is told to the site: a program started by its icon has nobody to say it to.
     #[cfg(all(desktop, not(windows)))]
     {
         let own = std::env::var_os("HOME").map(std::path::PathBuf::from);
@@ -1445,7 +1449,11 @@ pub fn run() {
             faults::tell_last(faults::Note::new("launcher", "panic", info.to_string()), std::time::Duration::ZERO);
         }));
     }
-    // The game installer names the launcher, resumes cut files, and asks the forum
+    #[cfg(target_os = "macos")]
+    if former::leave() {
+        return;
+    }
+    // The game installer names the launcher, resumes cut files, and asks the site
     // relay for any game file whose own host fails. Phones keep fewer transfers open.
     portablemc::download::set_user_agent(net::agent());
     #[cfg(desktop)]
@@ -1488,7 +1496,7 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
         // The link of an earlier start is answered already: a new window asks for one only when
         // this start has brought it.
-        forward(app, &format!("window.linked = {}", args.iter().any(|a| a.starts_with("forumcraft:"))));
+        forward(app, &format!("window.linked = {}", args.iter().any(|a| a.starts_with("mcdev:") || a.starts_with("forumcraft:"))));
     }));
     #[cfg(target_os = "macos")]
     let builder = builder.on_web_content_process_terminate(ended::redraw);
@@ -1540,13 +1548,23 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            // macOS reads the address of the launcher from its package.
+            // macOS reads the links of the launcher from its package.
             #[cfg(any(windows, target_os = "linux"))]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                if let Err(err) = app.deep_link().register_all() {
-                    eprintln!("Регистрация forumcraft: {err}");
-                }
+                // The plugin knows a link only when it stands alone, and a launcher that has opened
+                // itself anew adds words of its own.
+                #[cfg(windows)]
+                app.deep_link().handle_cli_arguments(webview::own_args(std::env::args_os()).iter().map(|arg| arg.to_string_lossy()));
+                // Linux asks other programs to do it: the window does not wait for them.
+                let app = app.handle().clone();
+                std::thread::spawn(move || {
+                    #[cfg(target_os = "linux")]
+                    former::settle(&app);
+                    if let Err(err) = app.deep_link().register_all() {
+                        eprintln!("Регистрация mcdev: {err}");
+                    }
+                });
             }
             app.manage(AppState {
                 http: net::client()?,

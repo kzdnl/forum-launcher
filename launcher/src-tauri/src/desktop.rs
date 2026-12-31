@@ -2,10 +2,11 @@
 //! archive in Downloads, and shortcuts on the desktop and in the menu.
 //!
 //! Windows: "install" copies the running program into the user's program folder
-//! (%LOCALAPPDATA%\Programs\Forum Launcher, no administrator needed), adds shortcuts
+//! (%LOCALAPPDATA%\Programs\mcLauncher, no administrator needed), adds shortcuts
 //! to the desktop and the Start menu and opens the copy. Updates keep replacing the
 //! program in place, as before. Profiles live in the app's data folder, not beside the
-//! program, so nothing moves with it.
+//! program, so nothing moves with it. One installed under the former name moves here by
+//! itself, see former.rs.
 
 use crate::net::{error, unheld, Result};
 use serde::Serialize;
@@ -16,9 +17,9 @@ use std::{
 use tauri::{AppHandle, Manager};
 
 #[cfg(any(windows, target_os = "linux"))]
-const NAME: &str = "Forum Launcher";
+pub(crate) const NAME: &str = "mcLauncher";
 #[cfg(any(windows, target_os = "linux"))]
-const ABOUT: &str = "Minecraft, моды и серверы forum-minecraft.ru";
+pub(crate) const ABOUT: &str = "Minecraft, моды и серверы mcDev";
 
 #[derive(Serialize, Debug, Default)]
 pub struct Placement {
@@ -188,13 +189,7 @@ pub fn set_shortcut(app: AppHandle, place: String, on: bool) -> Result<String> {
             let _ = fs::remove_file(&file);
             return Ok("Ярлык удалён".into());
         }
-        let icon = app.path().app_local_data_dir().map_err(error)?.join("forum-launcher.png");
-        if let Some(parent) = icon.parent() {
-            fs::create_dir_all(parent).map_err(error)?;
-        }
-        fs::write(&icon, include_bytes!("../icons/128x128.png")).map_err(error)?;
-        fs::create_dir_all(&dir).map_err(error)?;
-        linux::write(&file, &exe, &icon)?;
+        linux::make(&app, &dir, &exe)?;
         Ok(if desktop { "Ярлык на рабочем столе создан" } else { "Лаунчер добавлен в меню приложений" }.into())
     }
     #[cfg(not(any(windows, target_os = "linux")))]
@@ -226,12 +221,12 @@ fn checked_loader(dir: &Path, digest: &str) -> std::io::Result<Vec<u8>> {
     }
     Err(std::io::Error::new(
         std::io::ErrorKind::InvalidData,
-        "Отсутствует или повреждён WebView2Loader.dll. Распакуйте весь ZIP с сайта форума и повторите установку.",
+        "Отсутствует или повреждён WebView2Loader.dll. Распакуйте весь ZIP с сайта mcDev и повторите установку.",
     ))
 }
 
 #[cfg(any(windows, test))]
-fn windows_ready(home: &Path, loader: Option<&str>) -> bool {
+pub(crate) fn windows_ready(home: &Path, loader: Option<&str>) -> bool {
     home.join(win_program()).is_file() && loader.is_none_or(|digest| checked_loader(home, digest).is_ok())
 }
 
@@ -313,7 +308,7 @@ pub(crate) fn swap(exe: &Path, home: &Path) -> std::io::Result<()> {
 }
 
 const fn win_program() -> &'static str {
-    "forum-launcher.exe"
+    "mcLauncher.exe"
 }
 
 /// Windows: a copy opened by `install_launcher` waits for the window that started it
@@ -326,7 +321,11 @@ pub fn wait_for_previous() {
 #[cfg(windows)]
 pub(crate) mod win {
     use super::{Path, PathBuf, Result, ABOUT, NAME};
-    use std::{ffi::c_void, fs, os::windows::ffi::OsStringExt};
+    use std::{
+        ffi::{c_void, OsString},
+        fs,
+        os::windows::ffi::OsStringExt,
+    };
 
     pub const PROGRAM: &str = super::win_program();
     pub const AFTER: &str = "--after";
@@ -404,7 +403,12 @@ pub(crate) mod win {
 
     /// Opens the installed copy; it waits for this process to close.
     pub fn open(target: &Path, home: &Path) -> std::io::Result<()> {
-        std::process::Command::new(target).arg(AFTER).arg(std::process::id().to_string()).current_dir(home).spawn().map(drop)
+        open_with(target, home, Vec::new())
+    }
+
+    /// The same with what this process itself was started with.
+    pub fn open_with(target: &Path, home: &Path, own: Vec<OsString>) -> std::io::Result<()> {
+        std::process::Command::new(target).args(own).arg(AFTER).arg(std::process::id().to_string()).current_dir(home).spawn().map(drop)
     }
 
     pub fn wait_for_previous() {
@@ -430,11 +434,22 @@ pub(crate) mod win {
 }
 
 #[cfg(target_os = "linux")]
-mod linux {
+pub(crate) mod linux {
     use super::{error, Path, Result, ABOUT, NAME};
     use std::fs;
+    use tauri::{AppHandle, Manager};
 
-    pub const FILE: &str = "forum-launcher.desktop";
+    pub const FILE: &str = "mclauncher.desktop";
+
+    /// A shortcut of this program in `dir`, with a picture of its own.
+    pub fn make(app: &AppHandle, dir: &Path, exe: &Path) -> Result<()> {
+        let data = app.path().app_local_data_dir().map_err(error)?;
+        fs::create_dir_all(&data).map_err(error)?;
+        let icon = data.join("mclauncher.png");
+        fs::write(&icon, include_bytes!("../icons/128x128.png")).map_err(error)?;
+        fs::create_dir_all(dir).map_err(error)?;
+        write(&dir.join(FILE), exe, &icon)
+    }
 
     /// One argument of an Exec line, quoted as the desktop entry format asks.
     pub fn quote(arg: &str) -> String {
@@ -451,7 +466,7 @@ mod linux {
 
     pub fn entry(exe: &Path, icon: &Path) -> String {
         format!(
-            "[Desktop Entry]\nType=Application\nName={NAME}\nComment={ABOUT}\nExec={} %u\nIcon={}\nTerminal=false\nCategories=Game;\nMimeType=x-scheme-handler/forumcraft;\nStartupWMClass=forum-launcher\n",
+            "[Desktop Entry]\nType=Application\nName={NAME}\nComment={ABOUT}\nExec={} %u\nIcon={}\nTerminal=false\nCategories=Game;\nMimeType=x-scheme-handler/mcdev;x-scheme-handler/forumcraft;\nStartupWMClass=mclauncher\n",
             quote(&exe.display().to_string()).replace('%', "%%"),
             icon.display()
         )
@@ -478,9 +493,9 @@ mod linux {
 
         #[test]
         fn exec_line_quotes_the_path() {
-            let e = entry(Path::new("/home/a b/$x/forum-launcher"), Path::new("/i.png"));
-            assert!(e.contains("Exec=\"/home/a b/\\$x/forum-launcher\" %u\n"), "{e}");
-            assert!(e.starts_with("[Desktop Entry]\nType=Application\nName=Forum Launcher\n"));
+            let e = entry(Path::new("/home/a b/$x/mclauncher"), Path::new("/i.png"));
+            assert!(e.contains("Exec=\"/home/a b/\\$x/mclauncher\" %u\n"), "{e}");
+            assert!(e.starts_with("[Desktop Entry]\nType=Application\nName=mcLauncher\n"));
             assert_eq!(quote("100%"), "\"100%\"");
             assert!(entry(Path::new("/x/100%"), Path::new("/i.png")).contains("Exec=\"/x/100%%\" %u"));
         }
@@ -497,7 +512,7 @@ mod tests {
         let archive = tempfile::tempdir().unwrap();
         let install = tempfile::tempdir().unwrap();
         let home = install.path();
-        let exe = archive.path().join("Forum Launcher.exe");
+        let exe = archive.path().join("mcLauncher.exe");
         let dll = archive.path().join(WEBVIEW_LOADER);
         let digest = hex::encode(Sha256::digest(b"verified"));
         let required = Some(digest.as_str());
@@ -528,22 +543,23 @@ mod tests {
     fn place_copies_the_program_and_its_notices() {
         let from = tempfile::tempdir().unwrap();
         let home = tempfile::tempdir().unwrap();
-        let exe = from.path().join("Forum Launcher (1).exe");
+        let exe = from.path().join("mcLauncher (1).exe");
         fs::write(&exe, b"new program").unwrap();
         #[cfg(windows)]
-        fs::write(from.path().join("Forum Launcher (1).exe:Zone.Identifier"), b"[ZoneTransfer]").unwrap();
-        let dest = home.path().join("Forum Launcher");
+        fs::write(from.path().join("mcLauncher (1).exe:Zone.Identifier"), b"[ZoneTransfer]").unwrap();
+        let dest = home.path().join("mcLauncher");
         fs::create_dir_all(&dest).unwrap();
-        fs::write(dest.join("forum-launcher.exe"), b"old program").unwrap();
+        let program = dest.join(win_program());
+        fs::write(&program, b"old program").unwrap();
 
         place(&exe, &dest, None).unwrap();
-        assert_eq!(fs::read(dest.join("forum-launcher.exe")).unwrap(), b"new program");
-        assert!(fs::read(dest.join("forum-launcher.exe:Zone.Identifier")).is_err());
+        assert_eq!(fs::read(&program).unwrap(), b"new program");
+        assert!(fs::read(format!("{}:Zone.Identifier", program.display())).is_err());
         for (name, text) in PAPERS {
             assert_eq!(&fs::read(dest.join(name)).unwrap(), text);
         }
-        assert!(!dest.join("forum-launcher.exe.part").exists());
-        assert!(!dest.join("forum-launcher.exe.old").exists());
-        assert!(same(&dest.join("forum-launcher.exe"), &dest.join(".").join("forum-launcher.exe")));
+        assert!(!program.with_extension("exe.part").exists());
+        assert!(!program.with_extension("exe.old").exists());
+        assert!(same(&program, &dest.join(".").join(win_program())));
     }
 }

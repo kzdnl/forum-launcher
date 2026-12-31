@@ -823,7 +823,7 @@ impl Map {
         clean(temp);
         let each = size.next_multiple_of(4096);
         let all = FRONT + each * SLOTS;
-        let path = temp.join(format!("forum-film-{:016x}.tmp", rand_name()));
+        let path = temp.join(format!("mcdev-film-{:016x}.tmp", rand_name()));
         // Temporary: Windows keeps it in the memory and writes it to the disk only if it must.
         let file = std::fs::OpenOptions::new()
             .read(true)
@@ -880,7 +880,7 @@ fn rand_name() -> u64 {
 fn clean(temp: &Path) {
     for entry in std::fs::read_dir(temp).into_iter().flatten().flatten() {
         let name = entry.file_name();
-        if name.to_str().is_some_and(|n| n.starts_with("forum-film-") && n.ends_with(".tmp")) {
+        if name.to_str().is_some_and(|n| n.starts_with("mcdev-film-") && n.ends_with(".tmp")) {
             // One that is in use stays.
             let _ = std::fs::remove_file(entry.path());
         }

@@ -47,7 +47,7 @@ impl Busy {
         }
     }
 
-    /// Work the player waits for: a launcher that is closed in the middle of it tells the forum
+    /// Work the player waits for: a launcher that is closed in the middle of it tells the site
     /// at its next start how far it got.
     pub fn waited(mut self, app: &AppHandle, note: Note) -> Busy {
         self.open = Open::start(app, note);

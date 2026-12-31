@@ -35,7 +35,7 @@
   const EASES = { both: 'Плавно', line: 'Равномерно', in: 'Разгон', out: 'Торможение', back: 'С рывком', spring: 'Пружина', hold: 'Скачком' };
   const DIRS = [['left', 'Влево', 'back'], ['right', 'Вправо', 'next'], ['up', 'Вверх', 'arrow-up'], ['down', 'Вниз', 'down']];
   // Who made the music that is not said to be of somebody else.
-  const OURS = 'Forum Minecraft';
+  const OURS = 'mcDev';
   const MOODS = { epic: 'Мощная', drive: 'Быстрая', fun: 'Весёлая', adventure: 'Приключения', calm: 'Спокойная', dark: 'Мрачная' };
   // Words that are ready to be put into a film.
   const TEXTS = [
@@ -735,7 +735,8 @@
       const set = name => ({ get: plan => this.at(plan).part[name], set: (plan, v) => this.each(plan, (out, id) => core.set(out, id, { [name]: v })) });
       const line = plan => this.at(plan).part.shape === 'line';
       return [
-        this.words({ name: 'Заголовок', most: 40, ...set('title') }), this.words({ name: 'Подпись', most: 60, ...set('text') }),
+        this.words({ name: 'Заголовок', most: 40, when: plan => !this.at(plan).part.logo, ...set('title') }), this.words({ name: 'Подпись', most: 60, ...set('text') }),
+        this.flag({ name: 'Логотип mcDev вместо заголовка', ...this.plain('logo', false) }),
         this.words({ name: 'Ссылка для кода', most: 300, holder: 'https://…', about: 'Телефон прочтёт её с экрана', when: plan => !line(plan), ...set('link') }),
         this.buttons([['link', 'Взять ссылку', b => this.linkPick(b)]]),
         this.pickOne({ name: 'Вид', options: [['', 'Плашка'], ['line', 'Полоска']], get: plan => this.at(plan).part.shape || '', set: (plan, v) => this.each(plan, (out, id) => core.set(out, id, { shape: v || null })) }),
@@ -1105,7 +1106,7 @@
     }
     shelf_card() {
       this.title('card', 'Плашки');
-      const { cut } = this, nick = s.nick || '', items = Object.entries(draw.CARDS).map(([id, [name, part]]) => ({ id, name, part: { ...part, ...(id === 'line' ? { title: nick || 'Ник', text: 'forum-minecraft.ru' } : {}), ...(part.face ? { nick, text: id === 'invite' ? nick : '' } : {}), ...(id === 'server' ? { text: cut.lib.servers()[0]?.address || 'play.example.ru', link: cut.lib.servers()[0]?.link || '' } : {}), ...(id === 'invite' || id === 'channel' ? { link: cut.lib.link || '' } : {}) } }));
+      const { cut } = this, nick = s.nick || '', items = Object.entries(draw.CARDS).map(([id, [name, part]]) => ({ id, name, part: { ...part, ...(id === 'line' ? { title: nick || 'Ник', text: 'mcdev.su' } : {}), ...(part.face ? { nick, text: id === 'invite' ? nick : '' } : {}), ...(id === 'server' ? { text: cut.lib.servers()[0]?.address || 'play.example.ru', link: cut.lib.servers()[0]?.link || '' } : {}), ...(['invite', 'channel', 'mcdev'].includes(id) ? { link: cut.lib.link || '' } : {}) } }));
       for (const x of items) {
         x.draw = canvas => {
           // A banner is long and low, and so is its picture.

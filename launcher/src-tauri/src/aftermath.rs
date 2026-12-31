@@ -35,7 +35,7 @@ struct Fallen {
     letter: Option<Letter>,
     /// The letter goes by itself once the window is closed.
     goes: bool,
-    /// The number of the appeal the forum has made of it.
+    /// The number of the appeal the site has made of it.
     sent: u64,
 }
 
@@ -57,7 +57,7 @@ impl Left {
         self.letters.drain(..spare);
         true
     }
-    /// The forum has the letter: under this number, or not at all when it cannot be read there.
+    /// The site has the letter: under this number, or not at all when it cannot be read there.
     fn posted(&mut self, key: &str, number: u64) {
         self.letters.retain(|l| l.key != key);
         if let Some(fallen) = self.fallen.as_mut().filter(|f| f.letter.as_ref().is_some_and(|l| l.key == key)) {
@@ -185,7 +185,7 @@ fn next(root: &Path) -> Option<Letter> {
     change(root, |left| left.letters.iter().find(|l| !written.contains(&l.key)).cloned())
 }
 
-/// Brings the letters on their way to the forum, and gives its answer to the last of them.
+/// Brings the letters on their way to the site, and gives its answer to the last of them.
 pub async fn send(app: &AppHandle) -> Option<Value> {
     static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _one = ONE.lock().await;
@@ -195,7 +195,7 @@ pub async fn send(app: &AppHandle) -> Option<Value> {
         let body = json!({ "key": letter.key, "words": "", "fault": letter.fault, "alone": true });
         let Ok(res) = faults::post_letter(app, &body).await else { break };
         let status = res.status();
-        // A letter the forum cannot read it will not read later either; everything else waits.
+        // A letter the site cannot read it will not read later either; everything else waits.
         let answer = match status.as_u16() {
             400 | 413 | 422 => None,
             _ if !status.is_success() => break,
@@ -228,7 +228,7 @@ pub fn fallen_letter(app: AppHandle, on: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// The window is closed: the letter goes, and the forum's answer comes back. Nothing comes when
+/// The window is closed: the letter goes, and the site's answer comes back. Nothing comes when
 /// there was no letter, or no network: then it goes later.
 #[tauri::command]
 pub async fn fallen_closed(app: AppHandle) -> Result<Option<Value>, String> {
@@ -251,7 +251,7 @@ mod tests {
     use super::*;
 
     fn home(name: &str) -> std::path::PathBuf {
-        let root = std::env::temp_dir().join(format!("forum-fallen-{name}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mcdev-fallen-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         root
@@ -308,7 +308,7 @@ mod tests {
         fall(&root, "one", "no light");
         fall(&root, "one", "no sound");
         assert_eq!(ways(&root), ["no biome", "no light"]);
-        // The forum has taken the letters.
+        // The site has taken the letters.
         let keys: Vec<String> = change(&root, |left| left.letters.iter().map(|l| l.key.clone()).collect());
         assert!(keys.iter().all(|k| k.len() == 64));
         for key in &keys {
@@ -379,7 +379,7 @@ mod tests {
         fall(&root, "one", "no biome");
         let own = fault(&root).unwrap();
         let writes = written(&root, &own);
-        assert!(change(&root, Left::post), "the window was closed before the forum has answered");
+        assert!(change(&root, Left::post), "the window was closed before the site has answered");
         assert_eq!(next(&root), None);
         told(&root, &own, 12);
         drop(writes);

@@ -957,7 +957,7 @@
       });
       await this.writing;
     }
-    /** What became of this film on the forum. It is no step of the player, and it is known also when the editor has been closed meanwhile. */
+    /** What became of this film on the site. It is no step of the player, and it is known also when the editor has been closed meanwhile. */
     async remember(sent) {
       this.sent = sent;
       if (this.closed) {

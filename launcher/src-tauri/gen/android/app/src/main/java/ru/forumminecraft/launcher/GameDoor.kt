@@ -15,7 +15,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The line between Forum Client inside the game and its launcher on the phone: lines of JSON over
+ * The line between mcDev Client inside the game and its launcher on the phone: lines of JSON over
  * 127.0.0.1 after a secret that every start has anew. Nothing of it leaves the phone or is written
  * to a log. All it tells and hears belongs to one thread; should that fail, the game goes on.
  */

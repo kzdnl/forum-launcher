@@ -22,6 +22,8 @@ android {
     defaultConfig {
         ndk { abiFilters.add("arm64-v8a") }
         manifestPlaceholders["usesCleartextTraffic"] = "false"
+        // The identifier of the first launchers. Under another one Android would put a second app beside
+        // the player's, without the accounts and the worlds. The packages of Kotlin follow it.
         applicationId = "ru.forumminecraft.launcher"
         minSdk = 26
         targetSdk = 37
@@ -93,7 +95,7 @@ val prepareForumEngine = tasks.register<Exec>("prepareForumEngine") {
         androidComponents.sdkComponents.ndkDirectory.map { it.asFile.absolutePath }
     ).get()
     val arguments = mutableListOf(python, engineScript.absolutePath, engineOutput.get().asFile.absolutePath, ndk)
-    providers.environmentVariable("FORUM_ENGINE_ARCHIVE").orNull?.let { arguments.addAll(listOf("--archive", it)) }
+    providers.environmentVariable("MCDEV_ENGINE_ARCHIVE").orNull?.let { arguments.addAll(listOf("--archive", it)) }
     commandLine(arguments)
 }
 val prepareForumSdl = tasks.register<Exec>("prepareForumSdl") {
@@ -103,7 +105,7 @@ val prepareForumSdl = tasks.register<Exec>("prepareForumSdl") {
     inputs.files(listOf("prepare_sdl.py", "sdl-runtime.sha256", "sdl.c", "main.c", "SdlMain.java", "host/LICENSE").map(engineScript::resolveSibling))
     outputs.dir(output)
     val arguments = mutableListOf(python, script.absolutePath, output.get().asFile.absolutePath, ndk.get())
-    providers.environmentVariable("FORUM_SDL_APK").orNull?.let { arguments.addAll(listOf("--apk", it)) }
+    providers.environmentVariable("MCDEV_SDL_APK").orNull?.let { arguments.addAll(listOf("--apk", it)) }
     commandLine(arguments)
 }
 // The Tauri command line lays these beside the code; a build by Gradle alone must carry them too:

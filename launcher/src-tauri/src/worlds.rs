@@ -410,7 +410,7 @@ fn copy(from: &Path, to: &Path, progress: &Progress) -> Result<(), Stop> {
 
 /// The marks the player has set in a world go with it to the build where it lives now.
 fn carry_marks(from: &Path, world: &str, to: &Path, named: &str) -> Result<(), Stop> {
-    let file = |game: &Path| game.join("config/forumclient/marks.json");
+    let file = |game: &Path| game.join(crate::client::CONFIG).join("marks.json");
     let read = |game: &Path| -> Option<Vec<Value>> { serde_json::from_slice(&fs::read(file(game)).ok()?).ok() };
     let Some(all) = read(from) else { return Ok(()) };
     let text = |mark: &Value, key: &str| mark[key].as_str().unwrap_or_default().to_owned();
@@ -420,7 +420,7 @@ fn carry_marks(from: &Path, world: &str, to: &Path, named: &str) -> Result<(), S
     let (Some(mut there), false) = (there, own.is_empty()) else { return Ok(()) };
     own.iter_mut().for_each(|mark| mark["realm"] = named.into());
     there.extend(own);
-    fs::create_dir_all(to.join("config/forumclient"))?;
+    fs::create_dir_all(to.join(crate::client::CONFIG))?;
     profiles::write_json(&file(to), &there)
 }
 

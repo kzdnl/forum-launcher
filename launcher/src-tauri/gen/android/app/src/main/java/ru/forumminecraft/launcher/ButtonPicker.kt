@@ -21,7 +21,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.roundToInt
 
-/** Where the player chooses what a new button does: any key of a computer or anything of Forum Client. */
+/** Where the player chooses what a new button does: any key of a computer or anything of mcDev Client. */
 @SuppressLint("ViewConstructor")
 class ButtonPicker(
     context: Context,

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The folder of downloaded launcher updates is shared with the system installer, and the films of
-     the player with the app they choose for it. -->
+     the player with the app they choose for it. Films made before 2.1.0 lie in the second folder. -->
 <paths>
     <cache-path name="updates" path="updates/" />
-    <files-path name="films" path="Forum Minecraft/" />
+    <files-path name="films" path="mcDev/" />
+    <files-path name="former-films" path="Forum Minecraft/" />
 </paths>

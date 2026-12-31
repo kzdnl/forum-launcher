@@ -12,7 +12,7 @@ import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** What breaks this side ends its process at once, so it is written down first: the launcher
- *  tells the forum about it when it is open again (faults.rs). */
+ *  tells the site about it when it is open again (faults.rs). */
 object Faults {
     private const val NAME = "fault.txt"
     private const val ENDED = "ended.txt"

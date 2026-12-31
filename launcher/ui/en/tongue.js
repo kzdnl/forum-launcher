@@ -99,7 +99,7 @@ const tongue = (() => {
     if (Object.prototype.toString.call(value) !== "[object Object]") return value;
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, hear(v, k)]));
   }
-  // What these bring is written by people or comes from the forum, which speaks the language itself.
+  // What these bring is written by people or comes from the site, which speaks the language itself.
   const OTHERS = /^(forum|browse|film_|project|page_fault|plugin:)/;
   function bridge(tauri) {
     if (!whole.size || !tauri) return tauri;
@@ -128,7 +128,7 @@ const tongue = (() => {
         `<button type="button" class="tongue" data-tongue="${t.code}" lang="${t.code}" aria-pressed="${t === here}"><img src="${t.flag}" alt="" width="24" height="24"><span>${t.name}</span></button>`,
     ).join("");
   const panel = () =>
-    `<section class="panel stack" id="tongue-panel"><h3>Language</h3><div class="tongues" role="group" aria-label="Language of the launcher and the game">${flags()}</div><p class="faint" data-css="font-size:13px">Changes the launcher, the Forum Client mod and the language of Minecraft in your profiles.</p></section>`;
+    `<section class="panel stack" id="tongue-panel"><h3>Language</h3><div class="tongues" role="group" aria-label="Language of the launcher and the game">${flags()}</div><p class="faint" data-css="font-size:13px">Changes the launcher, the mcDev Client mod and the language of Minecraft in your profiles.</p></section>`;
   async function choose(next) {
     const to = TONGUES.find((t) => t.code === next);
     if (!to) return;
@@ -148,7 +148,7 @@ const tongue = (() => {
   // The flags for a window that opens before the player could choose. One that is not shown again
   // for a time comes back in the new language.
   const ask = (again) => (wanted() ? `<div class="tongues" role="group" aria-label="Language of the launcher and the game" data-tongue-again="${again}">${flags()}</div>` : "");
-  // The program keeps the choice too, for the forum, the game and the windows of the system.
+  // The program keeps the choice too, for the site, the game and the windows of the system.
   // Whichever of the two has lost it learns it from the other.
   async function meet(first) {
     const chosen = kept("language"),

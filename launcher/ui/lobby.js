@@ -5,7 +5,7 @@ window.featuredServer = null;
 
 /* ——— Lobby ——— */
 // Quick settings on the home: the lines of the game's settings players change most,
-// saved to the chosen profile as soon as a slider is let go, and Forum Client.
+// saved to the chosen profile as soon as a slider is let go, and mcDev Client.
 const QUICK_OPTIONS = ["renderDistance", "fov", "gamma", "maxFps"];
 // Under the tiles, the look of the player in the game: the parts of it are changed right
 // here, the player on the platform shows each one at once, and the rest is in the wardrobe.
@@ -21,11 +21,11 @@ function quickClient(p) {
   if (!p) return "";
   const c = visuals.clientFor === p.id ? visuals.client : null;
   return c?.fits
-    ? `<div class="quick-client"><span>${icon("sparkle")}<b>Forum Client</b><small>${c.enabled ? "Эффекты и бейджи в игре" : "Выключен"}</small></span><button type="button" class="hub-toggle" role="switch" aria-checked="${c.enabled}" aria-label="Forum Client" data-action="quick-client" data-on="${c.enabled ? "0" : "1"}"><span></span></button></div>`
+    ? `<div class="quick-client"><span>${icon("sparkle")}<b>mcDev Client</b><small>${c.enabled ? "Эффекты и бейджи в игре" : "Выключен"}</small></span><button type="button" class="hub-toggle" role="switch" aria-checked="${c.enabled}" aria-label="mcDev Client" data-action="quick-client" data-on="${c.enabled ? "0" : "1"}"><span></span></button></div>`
     : "";
 }
 const lookOption = (part, id) => part.options.find((o) => o.id === id) || part.options[0];
-// "1.21.11, 26.4 и 26.3": the game versions Forum Client is built for.
+// "1.21.11, 26.4 и 26.3": the game versions mcDev Client is built for.
 const gameList = (games) => (games.length > 1 ? `${games.slice(0, -1).join(", ")} и ${games.at(-1)}` : games[0] || "");
 async function fillLook(p, turn) {
   const tasks = p ? [visClientInfo(p)] : [];
@@ -39,9 +39,9 @@ async function fillLook(p, turn) {
   const body = $("#look-body");
   if (s.tab !== "home" || turn !== s.viewSeq || !body) return;
   const c = p && visuals.clientFor === p.id ? visuals.client : null;
-  const note = c && !c.fits ? `<p class="quick-note">${icon("info")}Облик рисует Forum Client в профилях Fabric ${e(gameList(c.games?.length ? c.games : [c.minecraft || "1.21.11"]))}.</p>` : "";
+  const note = c && !c.fits ? `<p class="quick-note">${icon("info")}Облик рисует mcDev Client в профилях Fabric ${e(gameList(c.games?.length ? c.games : [c.minecraft || "1.21.11"]))}.</p>` : "";
   if (!s.user) {
-    body.innerHTML = `${note}<p class="quick-note">${icon("sparkle")}Крылья, нимб, аура и шлейф хранятся в аккаунте форума, их видят игроки с Forum Client.</p>${btn("go-account", icon("link") + "Привязать аккаунт", "small primary wide")}${quickClient(p)}`;
+    body.innerHTML = `${note}<p class="quick-note">${icon("sparkle")}Крылья, нимб, аура и шлейф хранятся в аккаунте mcDev, их видят игроки с mcDev Client.</p>${btn("go-account", icon("link") + "Привязать аккаунт", "small primary wide")}${quickClient(p)}`;
     return;
   }
   const g = s.gameLook?.user === s.user ? s.gameLook : null;
@@ -89,7 +89,7 @@ function lookChange(part, value) {
         g.look = { ...g.look, ...s.lookWait };
         dresser.put({ look: Object.fromEntries(Object.entries(s.lookWait).map(([k, v]) => [k, v === "off" ? null : v])) });
       }
-      toast("Облик сохранён в аккаунте: его увидят игроки с Forum Client");
+      toast("Облик сохранён в аккаунте: его увидят игроки с mcDev Client");
     } catch (err) {
       if (s.user === g.user) s.lookWait = { ...sent, ...s.lookWait };
       toast(String(err?.message || err), true);
@@ -180,7 +180,7 @@ function home() {
       <button class="tile violet" data-action="social" title="Друзья: кто во что играет, чаты и звонки"><span class="tile-art">${art("headset")}</span><strong>Друзья</strong><small>Игра, чаты, звонки</small></button>
     </nav>${lookPanel()}</div>
     ${dresser.html()}<div class="scene-btns"><button type="button" class="scene-btn prev" data-scene-step="-1" aria-label="Предыдущий фон" title="Предыдущий фон">${icon("back")}</button><button type="button" class="scene-btn next" data-scene-step="1" aria-label="Следующий фон" title="Следующий фон">${icon("next")}</button><button type="button" class="scene-btn nicks" data-action="nicks" aria-label="Ники" title="Ники: сменить или добавить">${icon("user")}</button><button type="button" class="scene-btn palette" data-action="backdrop" aria-label="Фон и площадка" title="Фон: ${e(backdrop.title())}. Сменить фон и площадку" data-scene-title>${icon("palette")}</button></div>
-    <div class="lobby-side"><aside class="panel featured" id="featured" aria-label="Сервер из мониторинга"><span class="eyebrow">${icon("crown")}Мониторинг</span><div class="featured-head">${art("server")}<div class="featured-copy"><strong>Серверы форума</strong><small>Загружаем лучшие серверы…</small></div></div>${allServers}</aside>
+    <div class="lobby-side"><aside class="panel featured" id="featured" aria-label="Сервер из мониторинга"><span class="eyebrow">${icon("crown")}Мониторинг</span><div class="featured-head">${art("server")}<div class="featured-copy"><strong>Серверы mcDev</strong><small>Загружаем лучшие серверы…</small></div></div>${allServers}</aside>
     ${quickPanel(p)}</div>
     <div class="panel play-bar${s.busy ? " is-busy" : ""}" role="group" aria-label="Запуск игры"><span class="dock-rail" aria-hidden="true"><span></span></span><div class="dock-friends" id="dock-friends" role="group" aria-label="Друзья в игре" hidden></div>
     <button class="loadout" data-action="pick-profile" aria-label="Выбрать игровой профиль"><span class="world-slot">${art(loader)}</span><span class="loadout-text"><small>${p ? "Игровой профиль" : "Начните здесь"}</small><strong>${e(p?.name || "Новый профиль")}</strong><span class="loadout-tags">${(p ? [p.game, loaders[p.loader] || p.loader] : ["Minecraft Java Edition"]).filter(Boolean).map((t) => `<i>${e(t)}</i>`).join("")}</span></span>${icon("down")}</button>
@@ -255,9 +255,9 @@ window.lobbyAction = async (b) => {
       if (!p) return;
       const on = b.dataset.on === "1";
       await job(async () => {
-        showActivity(on ? "Ставим Forum Client и Fabric API…" : "Убираем Forum Client из профиля…");
+        showActivity(on ? "Ставим mcDev Client и Fabric API…" : "Убираем mcDev Client из профиля…");
         await invoke("set_client", { profile: p.id, on });
-        toast(on ? `Forum Client включён в профиле «${p.name}». ${clientKeys()}` : `Forum Client убран из профиля «${p.name}»`);
+        toast(on ? `mcDev Client включён в профиле «${p.name}». ${clientKeys()}` : `mcDev Client убран из профиля «${p.name}»`);
       });
       return fillLook(p, s.viewSeq);
     }

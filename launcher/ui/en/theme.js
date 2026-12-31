@@ -210,7 +210,7 @@ const decorSync = (() => {
     const answer = await invoke("forum", { method: "GET", path: "/api/launcher/decor" }).catch(() => null);
     if (answer) take(answer.decor);
   }
-  const row = () => (s.user ? `<label class="check"><input type="checkbox" data-decor-both ${both() ? "checked" : ""}> Change the look of the site along with the launcher</label>` : `<p class="faint" data-css="font-size:13px">Sign in to your forum account, and the site can look the same.</p>`);
+  const row = () => (s.user ? `<label class="check"><input type="checkbox" data-decor-both ${both() ? "checked" : ""}> Change the look of the site along with the launcher</label>` : `<p class="faint" data-css="font-size:13px">Sign in to your mcDev account, and the site can look the same.</p>`);
 
   document.addEventListener("change", (ev) => {
     if (!ev.target.matches?.("[data-decor-both]")) return;

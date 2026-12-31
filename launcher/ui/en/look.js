@@ -2,7 +2,7 @@
 "use strict";
 // The player of the launcher: the skin, the things worn and the ones being tried on. The
 // lobby, the wardrobe and the visuals show the same player, drawn by the engine of the
-// forum's pages (renderer.js), so a thing looks here as it does on the site and in the game.
+// site's pages (renderer.js), so a thing looks here as it does on the site and in the game.
 const guestLook = { texture: "art/guest.png", model: "classic" };
 const rarityNames = {
   common: "Normal",
@@ -28,7 +28,7 @@ function currentLook() {
 
 const dresser = (() => {
   const BARE = { version: "", wear: { look: {} }, worn: [], level: "", level_title: "" };
-  // The player stands lower in the picture than on the pages of the forum: the platform
+  // The player stands lower in the picture than on the pages of the site: the platform
   // needs its room, and tall hats and wings need theirs.
   const VIEWS = { body: { yaw: 18, pitch: 8, dist: 5.1, y: 0.59 } };
   // What the strip of buttons under the player asks for.
@@ -52,7 +52,7 @@ const dresser = (() => {
     page = {};
 
   const key = () => "wear:" + (s.user || "local");
-  // What the forum last said the account wears. The launcher keeps it, so the player is
+  // What the site last said the account wears. The launcher keeps it, so the player is
   // dressed at once and without a connection too.
   function now() {
     if (owner !== key()) {
@@ -75,7 +75,7 @@ const dresser = (() => {
     document.dispatchEvent(new Event("dressed"));
   }
 
-  /** Takes over what an answer of the forum says about the player. */
+  /** Takes over what an answer of the site says about the player. */
   function take(answer) {
     if (!answer?.wear?.look) return;
     const { version, wear, level = "", level_title = "" } = answer,
@@ -85,7 +85,7 @@ const dresser = (() => {
     // The home page has a copy of the look with all the choices: what is changed elsewhere reaches it.
     if (home && answer.look) Object.assign(home, { look: answer.look, at: answer.at });
     else if (home && JSON.stringify(before.look) !== JSON.stringify(wear.look)) home.old = true;
-    // The clocks of the forum and of this computer differ: what counts is how much is left.
+    // The clocks of the site and of this computer differ: what counts is how much is left.
     for (const w of list) if (w.trial) w.until = Date.now() + Number(w.trial_left) * 1000;
     data = { version, wear, worn: list, level, level_title };
     store(owner, data);
@@ -94,11 +94,11 @@ const dresser = (() => {
       identity();
     }
     dress();
-    // New pictures came out on the forum: the stage opens them.
+    // New pictures came out on the site: the stage opens them.
     if (old !== version && forumLooks.stage) stand(page);
   }
 
-  /** Asks the forum what is worn, and with a shelf also for the things on it, narrowed by `more`. */
+  /** Asks the site what is worn, and with a shelf also for the things on it, narrowed by `more`. */
   async function ask(shelf = "", more = {}) {
     const who = key(),
       query = new URLSearchParams(Object.entries({ shelf, ...more }).filter(([, value]) => value));
@@ -155,7 +155,7 @@ const dresser = (() => {
       if (!now().version) await Promise.race([ask().catch(() => {}), new Promise((done) => setTimeout(done, 6000))]);
       await forumLooks.open(now().version);
     } catch {
-      // No connection and nothing kept: the player comes when the forum answers.
+      // No connection and nothing kept: the player comes when the site answers.
       if (turn !== s.viewSeq || !host.isConnected) return null;
       host.classList.replace("is-loading", "is-flat");
       retry = setTimeout(() => host.isConnected && stand(options), 20000);
@@ -318,7 +318,7 @@ function acceptForumAccount(user) {
 }
 
 /* ——— The skin that goes into the game ——— */
-// A player without Forum Client still sees the flat hat and the cape in their own game:
+// A player without mcDev Client still sees the flat hat and the cape in their own game:
 // the hat is drawn over the outer layer of the head, the cape goes as a file.
 async function loadImage(src) {
   const img = new Image();

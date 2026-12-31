@@ -12,7 +12,7 @@
 //!
 //! Android also says and hears the same over Bluetooth (BluetoothNeighbours.kt), for
 //! players who have no network in common. Bluetooth only finds them: they play over Wi-Fi
-//! or through the world's room on the forum.
+//! or through the world's room on the site.
 
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
@@ -37,7 +37,7 @@ pub struct Beacon {
     pub version: u8,
     #[serde(default)]
     pub id: String,
-    /// The forum name, which a friend request names.
+    /// The site name, which a friend request names.
     pub name: String,
     #[serde(default)]
     pub nick: String,
@@ -60,7 +60,7 @@ pub struct World {
     pub loader: String,
     #[serde(default)]
     pub title: String,
-    /// The world's room on the forum, for a way in when the direct one is closed.
+    /// The world's room on the site, for a way in when the direct one is closed.
     #[serde(default)]
     pub room: String,
     /// The modpack of the world, which a guest installs first.
@@ -332,7 +332,7 @@ fn broadcast_of(ip: Ipv4Addr, mask: Ipv4Addr) -> Option<Ipv4Addr> {
 }
 
 /// Whether the world answers at that address: a firewall on the friend's computer turns
-/// a direct join away, and the launcher goes through the forum instead.
+/// a direct join away, and the launcher goes through the site instead.
 pub async fn reachable(address: &str, port: u16) -> bool {
     let Ok(ip) = address.parse::<Ipv4Addr>() else {
         return false;

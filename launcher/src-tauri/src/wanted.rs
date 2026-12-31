@@ -632,11 +632,11 @@ pub async fn fetch(progress: &net::Progress, client: &Client, root: &Path, profi
     if all > 0 {
         tell(0);
     }
-    // A pack may leave a hundred files, and each is a question to the forum.
+    // A pack may leave a hundred files, and each is a question to the site.
     let asked: Vec<_> = files.iter().map(|file| bring(progress, client, root, dir, profile, file, token)).collect();
     let mut done = stream::iter(asked).buffer_unordered(4).enumerate();
     while let Some((i, came)) = done.next().await {
-        // The forum does not answer: the rest would wait as long.
+        // The site does not answer: the rest would wait as long.
         if came.is_err_and(|stop| stop.passes()) {
             return;
         }

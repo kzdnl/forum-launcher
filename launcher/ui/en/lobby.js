@@ -6,7 +6,7 @@ window.featuredServer = null;
 
 /* ——— Lobby ——— */
 // Quick settings on the home: the lines of the game's settings players change most,
-// saved to the chosen profile as soon as a slider is let go, and Forum Client.
+// saved to the chosen profile as soon as a slider is let go, and mcDev Client.
 const QUICK_OPTIONS = ["renderDistance", "fov", "gamma", "maxFps"];
 // Under the tiles, the look of the player in the game: the parts of it are changed right
 // here, the player on the platform shows each one at once, and the rest is in the wardrobe.
@@ -22,11 +22,11 @@ function quickClient(p) {
   if (!p) return "";
   const c = visuals.clientFor === p.id ? visuals.client : null;
   return c?.fits
-    ? `<div class="quick-client"><span>${icon("sparkle")}<b>Forum Client</b><small>${c.enabled ? "Effects and badges in the game" : "Disabled"}</small></span><button type="button" class="hub-toggle" role="switch" aria-checked="${c.enabled}" aria-label="Forum Client" data-action="quick-client" data-on="${c.enabled ? "0" : "1"}"><span></span></button></div>`
+    ? `<div class="quick-client"><span>${icon("sparkle")}<b>mcDev Client</b><small>${c.enabled ? "Effects and badges in the game" : "Disabled"}</small></span><button type="button" class="hub-toggle" role="switch" aria-checked="${c.enabled}" aria-label="mcDev Client" data-action="quick-client" data-on="${c.enabled ? "0" : "1"}"><span></span></button></div>`
     : "";
 }
 const lookOption = (part, id) => part.options.find((o) => o.id === id) || part.options[0];
-// "1.21.11, 26.4 и 26.3": the game versions Forum Client is built for.
+// "1.21.11, 26.4 и 26.3": the game versions mcDev Client is built for.
 const gameList = (games) => (games.length > 1 ? `${games.slice(0, -1).join(", ")} and ${games.at(-1)}` : games[0] || "");
 async function fillLook(p, turn) {
   const tasks = p ? [visClientInfo(p)] : [];
@@ -40,9 +40,9 @@ async function fillLook(p, turn) {
   const body = $("#look-body");
   if (s.tab !== "home" || turn !== s.viewSeq || !body) return;
   const c = p && visuals.clientFor === p.id ? visuals.client : null;
-  const note = c && !c.fits ? `<p class="quick-note">${icon("info")}The look is drawn by Forum Client in ${e(gameList(c.games?.length ? c.games : [c.minecraft || "1.21.11"]))} Fabric profiles.</p>` : "";
+  const note = c && !c.fits ? `<p class="quick-note">${icon("info")}The look is drawn by mcDev Client in ${e(gameList(c.games?.length ? c.games : [c.minecraft || "1.21.11"]))} Fabric profiles.</p>` : "";
   if (!s.user) {
-    body.innerHTML = `${note}<p class="quick-note">${icon("sparkle")}Wings, a halo, an aura and a trail are kept in your forum account, players with Forum Client see them.</p>${btn("go-account", icon("link") + "Link an account", "small primary wide")}${quickClient(p)}`;
+    body.innerHTML = `${note}<p class="quick-note">${icon("sparkle")}Wings, a halo, an aura and a trail are kept in your mcDev account, players with mcDev Client see them.</p>${btn("go-account", icon("link") + "Link an account", "small primary wide")}${quickClient(p)}`;
     return;
   }
   const g = s.gameLook?.user === s.user ? s.gameLook : null;
@@ -90,7 +90,7 @@ function lookChange(part, value) {
         g.look = { ...g.look, ...s.lookWait };
         dresser.put({ look: Object.fromEntries(Object.entries(s.lookWait).map(([k, v]) => [k, v === "off" ? null : v])) });
       }
-      toast("The look is saved in the account: players with Forum Client will see it");
+      toast("The look is saved in the account: players with mcDev Client will see it");
     } catch (err) {
       if (s.user === g.user) s.lookWait = { ...sent, ...s.lookWait };
       toast(String(err?.message || err), true);
@@ -181,7 +181,7 @@ function home() {
       <button class="tile violet" data-action="social" title="Friends: who plays what, chats and calls"><span class="tile-art">${art("headset")}</span><strong>Friends</strong><small>Play, chats, calls</small></button>
     </nav>${lookPanel()}</div>
     ${dresser.html()}<div class="scene-btns"><button type="button" class="scene-btn prev" data-scene-step="-1" aria-label="Previous background" title="Previous background">${icon("back")}</button><button type="button" class="scene-btn next" data-scene-step="1" aria-label="Next background" title="Next background">${icon("next")}</button><button type="button" class="scene-btn nicks" data-action="nicks" aria-label="Names" title="Names: change or add">${icon("user")}</button><button type="button" class="scene-btn palette" data-action="backdrop" aria-label="Background and platform" title="Background: ${e(backdrop.title())}. Change the background and the platform" data-scene-title>${icon("palette")}</button></div>
-    <div class="lobby-side"><aside class="panel featured" id="featured" aria-label="A server from the server list"><span class="eyebrow">${icon("crown")}Server list</span><div class="featured-head">${art("server")}<div class="featured-copy"><strong>Servers of the forum</strong><small>Loading the best servers…</small></div></div>${allServers}</aside>
+    <div class="lobby-side"><aside class="panel featured" id="featured" aria-label="A server from the server list"><span class="eyebrow">${icon("crown")}Server list</span><div class="featured-head">${art("server")}<div class="featured-copy"><strong>Servers of mcDev</strong><small>Loading the best servers…</small></div></div>${allServers}</aside>
     ${quickPanel(p)}</div>
     <div class="panel play-bar${s.busy ? " is-busy" : ""}" role="group" aria-label="Starting the game"><span class="dock-rail" aria-hidden="true"><span></span></span><div class="dock-friends" id="dock-friends" role="group" aria-label="Friends in the game" hidden></div>
     <button class="loadout" data-action="pick-profile" aria-label="Choose a game profile"><span class="world-slot">${art(loader)}</span><span class="loadout-text"><small>${p ? "Game profile" : "Start here"}</small><strong>${e(p?.name || "New profile")}</strong><span class="loadout-tags">${(p ? [p.game, loaders[p.loader] || p.loader] : ["Minecraft Java Edition"]).filter(Boolean).map((t) => `<i>${e(t)}</i>`).join("")}</span></span>${icon("down")}</button>
@@ -256,9 +256,9 @@ window.lobbyAction = async (b) => {
       if (!p) return;
       const on = b.dataset.on === "1";
       await job(async () => {
-        showActivity(on ? "Installing Forum Client and Fabric API…" : "Removing Forum Client from the profile…");
+        showActivity(on ? "Installing mcDev Client and Fabric API…" : "Removing mcDev Client from the profile…");
         await invoke("set_client", { profile: p.id, on });
-        toast(on ? `Forum Client is on in the profile “${p.name}”. ${clientKeys()}` : `Forum Client is removed from the profile “${p.name}”`);
+        toast(on ? `mcDev Client is on in the profile “${p.name}”. ${clientKeys()}` : `mcDev Client is removed from the profile “${p.name}”`);
       });
       return fillLook(p, s.viewSeq);
     }

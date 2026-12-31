@@ -38,7 +38,7 @@
 // palette on a 16 × 16 grid. Both render as crisp SVG at integer scales.
 (() => {
   // Interface icons are vector line icons from Lucide (ISC License, see THIRD_PARTY.md),
-  // the same set the forum uses, plus a few drawn for the launcher in the same style.
+  // the same set the site uses, plus a few drawn for the launcher in the same style.
   // They stay crisp at any screen scale; pixel artwork below is for pictures only.
   const LUCIDE = {
   "mail": "<rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\"/><path d=\"m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7\"/>",
@@ -189,7 +189,7 @@
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
     cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
     layout: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
-    // The wardrobe of the forum: the same drawings as on its pages (icons_own.go).
+    // The wardrobe of the site: the same drawings as on its pages (icons_own.go).
     car: '<path d="M4.500 17H3a1 1 0 0 1-1-1v-3.500c0-1 .600-1.700 1.500-2L6 9.700 8.500 6.200a2 2 0 0 1 1.700-.9h4.600a2 2 0 0 1 1.600.8L19 9.600l1.700.5c.8.300 1.300 1 1.300 1.900v4a1 1 0 0 1-1 1h-1.500M9.500 17h5M6 9.700h13M12.500 5.300v4.400"/><circle cx="7" cy="17" r="2.200"/><circle cx="17" cy="17" r="2.200"/>',
     wings: '<path d="M12 7v12M11 9C9 5.500 5.500 4 2 4.500c0 6 2.500 9.500 9 11M13 9c2-3.500 5.500-5 9-4.500 0 6-2.500 9.500-9 11M4.500 9.500c2 1.300 4 2 6.500 2M19.500 9.500c-2 1.300-4 2-6.500 2"/>',
     halo: '<ellipse cx="12" cy="5.500" rx="7" ry="2.500"/><circle cx="12" cy="15.500" r="4.500"/>',

@@ -29,17 +29,17 @@ const visuals = {
   // profile → FPS mode last switched on.
   boost: visLoad("visual-boost", {}),
   // profile → what that mode has changed: the settings before it (was) and by it (put), the modules
-  // it switched off and the packs it brought, and whether it took off «Forum Visuals».
+  // it switched off and the packs it brought, and whether it took off «mcDev Visuals».
   before: visLoad("visual-before", {}),
   // How the launcher starts the game: above background programs and on the stronger card,
   // and on a phone the size of the picture in percent (0 is auto) and the screen's full rate.
   speed: { priority: false, gpu: false, smooth: false, picture: 0, full: false, ...visLoad("visual-speed", {}) },
-  // Configs saved here without an account; with one, the forum keeps them.
+  // Configs saved here without an account; with one, the site keeps them.
   guestConfigs: visLoad("visual-configs", []),
   configs: [],
   synced: "",
   cat: visLoad("visual-cat", "forum"),
-  // Forum Client in the chosen profile, as the launcher last found it.
+  // mcDev Client in the chosen profile, as the launcher last found it.
   client: null,
   clientFor: "",
   q: "",
@@ -60,7 +60,7 @@ const VIS_SLOTS = [
   { slot: "dusk", title: "Dawn and sunset", icon: "sunset", hint: "While the sun is at the horizon" },
   { slot: "night", title: "Night", icon: "moon", hint: "From dusk to dawn" },
 ];
-// The groups launcher 1.0.1 knew, for a forum that does not describe them yet.
+// The groups launcher 1.0.1 knew, for a site that does not describe them yet.
 const VIS_GROUPS = [
   { id: "sky", title: "Sky, fog and particles", icon: "cloud" },
   { id: "effects", title: "Jumps, hats and trails", icon: "hat" },
@@ -73,7 +73,7 @@ const VIS_SIDE = 15;
 const VIS_CROSS_MODULES = ["obfJASPU", "zLAdIOH7"];
 const visPct = (v) => `${Math.round(Number(v) * 100)}%`;
 // Game settings the hub may change, with the values the game accepts. The
-// launcher core and the forum check the same list.
+// launcher core and the site check the same list.
 const VIS_OPTIONS = [
   { k: "renderDistance", t: "Render distance", type: "int", min: 2, max: 32, step: 1, def: "12", fmt: (v) => `${v} chunks` },
   { k: "simulationDistance", t: "Simulation distance", type: "int", min: 5, max: 32, step: 1, def: "12", fmt: (v) => `${v} chunks` },
@@ -462,7 +462,7 @@ function visHardwareLine(hw) {
 }
 
 /* ——— Configs ———
-   A config holds modules, game settings, the Forum Visuals choice and the FPS
+   A config holds modules, game settings, the mcDev Visuals choice and the FPS
    mode. Codes carry it as text, so a friend can paste it into their launcher. */
 const visNow = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
 function visSnapshot(p, name) {
@@ -606,8 +606,8 @@ async function visModeBack(p, next = {}) {
     if (off.has("sky")) mode.pack = true;
     else
       await visPack(p).then(
-        () => returned.push("Forum Visuals"),
-        () => failed.push("Forum Visuals"),
+        () => returned.push("mcDev Visuals"),
+        () => failed.push("mcDev Visuals"),
       );
   }
   await visDisk(p, true).catch(() => []);
@@ -634,7 +634,7 @@ async function visApplySet(set, p, exact, title) {
         showActivity(`${title}: switching off “${sw.title}”…`);
         await visTurnOff(sw, p).catch(() => skipped.push(sw.title));
       }
-  // A mode for weak computers switches off whole groups and the Forum Visuals pack.
+  // A mode for weak computers switches off whole groups and the mcDev Visuals pack.
   const off = new Set(set.off || []);
   const dropped = [];
   if (off.size) {
@@ -652,14 +652,14 @@ async function visApplySet(set, p, exact, title) {
         if (mode && !mode.off.includes(sw.key)) mode.off.push(sw.key);
       }
     visSave();
-    if (off.has("sky") && disk.some((f) => f.folder === "resourcepacks" && f.file === "forum-visuals.zip" && f.selected)) {
-      showActivity(`${title}: removing “Forum Visuals”…`);
+    if (off.has("sky") && disk.some((f) => f.folder === "resourcepacks" && /^(?:mcdev|forum)-visuals\.zip$/.test(f.file) && f.selected)) {
+      showActivity(`${title}: removing “mcDev Visuals”…`);
       await invoke("apply_visuals", { profile: p.id, choice: "" }).then(
         () => {
-          dropped.push("Forum Visuals");
+          dropped.push("mcDev Visuals");
           if (mode) mode.pack = true;
         },
-        () => skipped.push("Forum Visuals"),
+        () => skipped.push("mcDev Visuals"),
       );
     }
   }
@@ -784,11 +784,11 @@ async function visClientInfo(p) {
 }
 function visCats() {
   const groups = visuals.data.groups?.length ? visuals.data.groups : VIS_GROUPS;
-  const cats = [{ id: "forum", title: "Forum Client", icon: "sparkle", summary: "Our mod: HUD, menu, combat effects, emotes, Wardrobe, friends and voice right in the game." }];
+  const cats = [{ id: "forum", title: "mcDev Client", icon: "sparkle", summary: "Our mod: HUD, menu, combat effects, emotes, Wardrobe, friends and voice right in the game." }];
   for (const g of groups) {
     if (g.id === "sky") {
       cats.push({ id: "sky", group: "sky", title: "Sky and menu", icon: "cloud", summary: "A sky for day, sunset and night, a background of the main menu and mods for sky, fog and particles." });
-      cats.push({ id: "cross", title: "Crosshair", icon: "crosshair", summary: "Draw a crosshair cell by cell: it goes into the Forum Visuals pack together with the sky." });
+      cats.push({ id: "cross", title: "Crosshair", icon: "crosshair", summary: "Draw a crosshair cell by cell: it goes into the mcDev Visuals pack together with the sky." });
     } else cats.push({ id: g.id, group: g.id, title: g.title, icon: g.icon || "sparkle", summary: g.summary || "" });
   }
   cats.push({ id: "game", title: "Game settings", icon: "sliders", summary: "Distance, graphics, field of view, brightness and camera effects, right into the settings file of the profile." });
@@ -812,9 +812,9 @@ function visRender() {
     <section class="hub-top panel">
       ${visPan(hero, "hub-sky")}
       <div class="hub-top-copy">
-        <span class="eyebrow">${icon("sparkle")}Forum Client</span>
+        <span class="eyebrow">${icon("sparkle")}mcDev Client</span>
         <h2>Client center</h2>
-        <p>Forum Client is our mod for Minecraft: HUD, a transparent menu, combat effects, the Wardrobe, friends and voice right in the game. Beside it are FPS boosts, shaders, the sky and interface from the catalog of the forum: they are switched on one by one or in sets, and configs are kept in your account.</p>
+        <p>mcDev Client is our mod for Minecraft: HUD, a transparent menu, combat effects, the Wardrobe, friends and voice right in the game. Beside it are FPS boosts, shaders, the sky and interface from the catalog of mcDev: they are switched on one by one or in sets, and configs are kept in your account.</p>
         <span class="hub-fair">${icon("shield")}Functions that some servers forbid are off and marked “may get you banned”</span>
       </div>
       <div class="hub-top-side">
@@ -871,7 +871,7 @@ const VIS_CLIENT_FEATURES = [
   ["layout", "HUD", "Target, minimap, armor, effects and timers. Parts of the screen are dragged, resized and recolored."],
   ["zap", "Combat and camera", "Damage in numbers, a mark on the target, color of a hit, a victory effect, position of hands and items."],
   ["globe", "World", "Your own time of day and weather, particles, block animation, zoom. Physics of blocks and mobs is switched on separately."],
-  ["smile", "Look, emotes, graffiti", "The Wardrobe changes your character right on the server. The B key opens the wheel of emotes, N opens graffiti for walls. Players with Forum Client see them."],
+  ["smile", "Look, emotes, graffiti", "The Wardrobe changes your character right on the server. The B key opens the wheel of emotes, N opens graffiti for walls. Players with mcDev Client see them."],
   ["users", "Friends and voice", "A friend request with the H key, chats, the voice room of the launcher and joining a friend’s world from the menu of the game."],
 ];
 function visClientSection(p) {
@@ -880,12 +880,12 @@ function visClientSection(p) {
   const fair = `<p class="hub-fair">${icon("shield")}Radar, outlines of players, flight prediction and auto-help are off and marked “may get you banned”. Read the rules of the server before you switch them on.</p>`;
   let state;
   if (!info) state = `<p class="muted">Checking the profile…</p>`;
-  else if (info.error) state = `<p class="hub-reason">Could not learn about Forum Client: ${e(info.error)}</p>`;
+  else if (info.error) state = `<p class="hub-reason">Could not learn about mcDev Client: ${e(info.error)}</p>`;
   else if (!info.fits)
-    state = `<div class="fc-state"><div><h3>Forum Client works in ${e(info.minecraft)} Fabric profiles</h3><p class="muted">The profile “${e(p.name)}” is ${e(p.game)} · ${e(loaders[p.loader] || p.loader)}. Create a separate profile: the mod and Fabric API are installed by themselves at the first launch.</p></div>${btn("hub-client-new", icon("plus") + `Fabric ${e(info.minecraft)} profile`, "primary")}</div>`;
+    state = `<div class="fc-state"><div><h3>mcDev Client works in ${e(info.minecraft)} Fabric profiles</h3><p class="muted">The profile “${e(p.name)}” is ${e(p.game)} · ${e(loaders[p.loader] || p.loader)}. Create a separate profile: the mod and Fabric API are installed by themselves at the first launch.</p></div>${btn("hub-client-new", icon("plus") + `Fabric ${e(info.minecraft)} profile`, "primary")}</div>`;
   else {
     const status = !info.enabled ? "Off in this profile" : info.installed ? `On · version ${e(info.version)}` : "Will be installed together with Fabric API when the game starts";
-    state = `<div class="fc-state"><div><h3>${icon(info.enabled ? "check" : "minus")}${e(status)}</h3><p class="muted">${s.user ? "The forum account is connected: players with Forum Client will see your badge, look and Wardrobe items." : "Sign in to your forum account for others to see your badge and look. Without it the mod shows the looks of the others."}</p></div><button type="button" class="hub-toggle" role="switch" aria-checked="${info.enabled}" aria-label="Forum Client" data-hub-client="${info.enabled ? "off" : "on"}"><span></span></button></div>`;
+    state = `<div class="fc-state"><div><h3>${icon(info.enabled ? "check" : "minus")}${e(status)}</h3><p class="muted">${s.user ? "The mcDev account is connected: players with mcDev Client will see your badge, look and Wardrobe items." : "Sign in to your mcDev account for others to see your badge and look. Without it the mod shows the looks of the others."}</p></div><button type="button" class="hub-toggle" role="switch" aria-checked="${info.enabled}" aria-label="mcDev Client" data-hub-client="${info.enabled ? "off" : "on"}"><span></span></button></div>`;
   }
   // The player as the others see them: with everything worn, on the scene of the lobby.
   const scene = `<div class="fc-scene">${backdrop.html()}${dresser.html("Your character with everything it wears. Drag to turn")}${dresser.acts()}</div>`;
@@ -922,7 +922,7 @@ function visBoostSection(p) {
   const boosters = visuals.data.boosters || [];
   if (!boosters.length) return "";
   const current = visuals.boost[p.id] || "";
-  // A forum that does not offer the potato mode yet suggests the fastest it has.
+  // A site that does not offer the potato mode yet suggests the fastest it has.
   const rec = boosters.find((b) => b.id === hw.mode) || boosters.find((b) => b.id === "max") || boosters[0];
   const offName = (id) => VIS_OFF_NAMES[id] || ((visuals.data.groups || VIS_GROUPS).find((g) => g.id === id)?.title || id).toLowerCase();
   const facts = (b) => {
@@ -1072,7 +1072,7 @@ function visConfigsSection(p) {
     .join("");
   return `<div class="hub-sub"><h3>${icon("sparkles")}Ready sets</h3><p class="muted">They add their own modules and settings, the rest of the profile does not change.</p></div>
   <div class="hub-presets">${presets.map(presetCard).join("")}</div>
-  <div class="hub-sub"><h3>${icon("save")}My configs</h3><p class="muted">${s.user ? "Kept in your forum account and available on every device where you are signed in." : "Kept on this device. Sign in to your forum account to have them on all devices."} A config switches on exactly its own modules and switches off the other modules of the center.</p></div>
+  <div class="hub-sub"><h3>${icon("save")}My configs</h3><p class="muted">${s.user ? "Kept in your mcDev account and available on every device where you are signed in." : "Kept on this device. Sign in to your mcDev account to have them on all devices."} A config switches on exactly its own modules and switches off the other modules of the center.</p></div>
   <form class="hub-config-new panel" id="hub-config-form"><input id="hub-config-name" maxlength="40" required placeholder="A name, such as “PvP on the laptop”" aria-label="Name of the config"><button type="submit" class="btn primary" ${p ? "" : "disabled"}>${icon("save")}Save the profile as a config</button></form>
   <div class="hub-config-list">${mine || `<p class="muted">Nothing yet. Set up modules and save them, or paste a friend’s code below.</p>`}</div>
   <form class="hub-config-new panel" id="hub-import-form"><input id="hub-import-code" required spellcheck="false" autocomplete="off" placeholder="Config code: FC1-…" aria-label="Config code"><button type="submit" class="btn">${icon("plus")}Add by a code</button></form>`;
@@ -1082,7 +1082,7 @@ function visAnswer(p) {
   const q = visuals.q.trim();
   const parts = [];
   if (VIS_CHEATS.test(q))
-    parts.push(`<div class="hub-warn panel">${icon("shield")}<div><strong>There are no cheats here</strong><p>There will be no aim, seeing through walls, autoclicker or flight in the client center. Forum Client itself has functions that not every server allows: outlines of players in sight, radar, quick change of items. They are off and marked “may get you banned”. Modules on the topic are below.</p></div></div>`);
+    parts.push(`<div class="hub-warn panel">${icon("shield")}<div><strong>There are no cheats here</strong><p>There will be no aim, seeing through walls, autoclicker or flight in the client center. mcDev Client itself has functions that not every server allows: outlines of players in sight, radar, quick change of items. They are off and marked “may get you banned”. Modules on the topic are below.</p></div></div>`);
   const cats = visCats();
   const actions = [];
   for (const it of VIS_INTENTS.filter((x) => x.re.test(q))) {
@@ -1096,7 +1096,7 @@ function visAnswer(p) {
     if (preset && p)
       actions.push(`<article class="hub-suggest">${icon(preset.icon || "sparkle")}<div><strong>Set “${e(preset.title)}”</strong><small>${e(preset.summary)}</small></div><button type="button" class="btn small primary" data-hub-preset="${e(preset.id)}">Add</button></article>`);
     if (it.wardrobe)
-      actions.push(`<article class="hub-suggest">${icon("shirt")}<div><strong>Wardrobe</strong><small>Capes, hats and skins of the forum are seen by other players with the launcher.</small></div><button type="button" class="btn small" data-nav="wardrobe">Open</button></article>`);
+      actions.push(`<article class="hub-suggest">${icon("shirt")}<div><strong>Wardrobe</strong><small>Capes, hats and skins of mcDev are seen by other players with the launcher.</small></div><button type="button" class="btn small" data-nav="wardrobe">Open</button></article>`);
     const cat = cats.find((c) => c.id === it.cat);
     if (cat)
       actions.push(`<article class="hub-suggest">${icon(cat.icon)}<div><strong>${e(cat.title)}</strong><small>${e(cat.summary || "Section of the client center")}</small></div><button type="button" class="btn small" data-hub-cat="${cat.id}">Open the section</button></article>`);
@@ -1121,7 +1121,7 @@ function visNote(p) {
           ? "The Nuit sky mod is in the profile already."
           : s.user
           ? "The launcher will install the Nuit mod for the sky."
-          : "The sky needs the Nuit mod: sign in to your forum account and the launcher will install it by itself."
+          : "The sky needs the Nuit mod: sign in to your mcDev account and the launcher will install it by itself."
         : `The sky works in Fabric, Quilt and NeoForge profiles on ${visuals.data.sky_games.join(", ")}. In “${p.name}” the menu background and the crosshair will work.`,
     );
   }
@@ -1223,10 +1223,10 @@ function visMirrored(i) {
   return [...new Set([y * VIS_SIDE + x, y * VIS_SIDE + m - x, (m - y) * VIS_SIDE + x, (m - y) * VIS_SIDE + m - x])];
 }
 
-// Builds Forum Visuals for the profile and lists it above the other packs; the
+// Builds mcDev Visuals for the profile and lists it above the other packs; the
 // sky also needs the Nuit mod, which comes along when the profile can run it.
 async function visPack(p) {
-  showActivity("Putting “Forum Visuals” together…");
+  showActivity("Putting “mcDev Visuals” together…");
   const name = await invoke("apply_visuals", { profile: p.id, choice: visQuery() });
   const c = visuals.choice;
   const nuit = visSwitch(VIS_NUIT);
@@ -1262,13 +1262,13 @@ async function visRemove() {
   if (!p) return;
   await job(async () => {
     const name = await invoke("apply_visuals", { profile: p.id, choice: "" });
-    toast(`“Forum Visuals” is removed from the profile “${name}”. The sky mod is switched off in the list of modules.`);
+    toast(`“mcDev Visuals” is removed from the profile “${name}”. The sky mod is switched off in the list of modules.`);
   });
 }
 function visPremium(t) {
   dialog(
     "Premium theme",
-    `<div class="stack">${visPan(t.id, "dialog-sky")}<p><strong>${e(t.title)}</strong> is part of Premium. It is a one-time purchase on the forum: all files of the premium section and premium themes of the visuals, without a subscription or automatic charges.</p><div class="actions">${btn("visual-premium", icon("crown") + "Open Premium on the forum", "primary")}${btn("close", "Choose another theme")}</div></div>`,
+    `<div class="stack">${visPan(t.id, "dialog-sky")}<p><strong>${e(t.title)}</strong> is part of Premium. It is a one-time purchase on mcDev: all files of the premium section and premium themes of the visuals, without a subscription or automatic charges.</p><div class="actions">${btn("visual-premium", icon("crown") + "Open Premium on mcDev", "primary")}${btn("close", "Choose another theme")}</div></div>`,
   );
 }
 function visShare(c) {
@@ -1301,11 +1301,11 @@ document.addEventListener("click", async (ev) => {
     if (!p) return;
     const on = b.dataset.hubClient === "on";
     await job(async () => {
-      showActivity(on ? "Installing Forum Client and Fabric API…" : "Removing Forum Client from the profile…");
+      showActivity(on ? "Installing mcDev Client and Fabric API…" : "Removing mcDev Client from the profile…");
       await invoke("set_client", { profile: p.id, on });
       await visClientInfo(p);
       visuals.disk = null;
-      toast(on ? `Forum Client is on in the profile “${p.name}”. ${clientKeys()}` : `Forum Client is removed from the profile “${p.name}”`);
+      toast(on ? `mcDev Client is on in the profile “${p.name}”. ${clientKeys()}` : `mcDev Client is removed from the profile “${p.name}”`);
     });
     visRender();
     return;
@@ -1415,11 +1415,11 @@ document.addEventListener("click", async (ev) => {
       if (!mc) return;
       await job(async () => {
         showActivity(`Creating a Fabric ${mc} profile…`);
-        const made = await invoke("create_profile", { name: `Forum Client ${mc}`, game: mc, loader: "fabric" });
+        const made = await invoke("create_profile", { name: `mcDev Client ${mc}`, game: mc, loader: "fabric" });
         await profiles();
         setActive(made.id);
         await visClientInfo(made);
-        toast(`The profile “${made.name}” is created. Forum Client will be installed at the first launch.`);
+        toast(`The profile “${made.name}” is created. mcDev Client will be installed at the first launch.`);
       });
       visRender();
       return;

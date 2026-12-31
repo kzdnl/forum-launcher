@@ -105,7 +105,7 @@ class MobileShaderTest {
     fun thePackNamesTheVersionOfTheGame() {
         val client = jar("client.jar", about("26.4.1", 104, 0), transmittance to outputs("bins", "N", "1.0").toByteArray())
         val pack = MobileShader.pack(client, null)!!
-        assertTrue(pack.name, pack.name.matches(Regex("forum-launcher-android-26\\.4\\.1-[0-9a-f]{12}\\.zip")))
+        assertTrue(pack.name, pack.name.matches(Regex("mclauncher-android-26\\.4\\.1-[0-9a-f]{12}\\.zip")))
         assertFalse(pack.forSodium)
         val files = read(pack.bytes)
         assertEquals(setOf("pack.mcmeta", transmittance), files.keys)
@@ -134,7 +134,7 @@ class MobileShaderTest {
 
     @Test
     fun thePacksOfThePlayerKeepTheirOrder() {
-        val id = "file/forum-launcher-android-26.4-0123456789ab.zip"
+        val id = "file/mclauncher-android-26.4-0123456789ab.zip"
         assertEquals(listOf(id), MobileShader.order(emptyList(), id, false))
         // Below the game's own files the shaders of the pack are never read: seen in 26.4 with Sodium.
         assertEquals(listOf("vanilla", id, "file/Mine.zip"), MobileShader.order(listOf("vanilla", "file/Mine.zip"), id, false))
@@ -142,7 +142,8 @@ class MobileShaderTest {
         assertEquals(listOf("vanilla", "fabric", id, "file/Mine.zip"), MobileShader.order(listOf("vanilla", "fabric", "file/Mine.zip"), id, false))
         assertEquals(listOf("vanilla", id, "file/Mine.zip"), MobileShader.order(listOf("vanilla", id, "file/Mine.zip"), id, false))
         // The pack of an earlier version leaves with its file.
-        assertEquals(listOf("vanilla", id), MobileShader.order(listOf("vanilla", "file/forum-launcher-android-26.3-aaaaaaaaaaaa.zip"), id, false))
+        assertEquals(listOf("vanilla", id), MobileShader.order(listOf("vanilla", "file/mclauncher-android-26.3-aaaaaaaaaaaa.zip"), id, false))
+        assertEquals(listOf("vanilla", id), MobileShader.order(listOf("vanilla", "file/forum-launcher-android-26.4-0123456789ab.zip"), id, false))
         assertEquals(listOf("mod_resources", "mod/sodium", id), MobileShader.order(emptyList(), id, true))
         assertEquals(listOf("vanilla", "mod_resources", "mod/sodium", id), MobileShader.order(listOf("vanilla"), id, true))
         assertEquals(listOf("vanilla", "mod_resources", "mod/sodium", id, "file/A.zip"), MobileShader.order(listOf(id, "vanilla", "mod_resources", "mod/sodium", "file/A.zip"), id, true))

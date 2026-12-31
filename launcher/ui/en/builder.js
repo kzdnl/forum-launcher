@@ -3,7 +3,7 @@
 // The build constructor: what fits a profile's game version and loader, grouped the way
 // players look for mods. One click adds a mod with its required dependencies; the check
 // warns about mods that do the same job or belong to another loader; a finished build
-// goes to the forum as the player's modpack draft, with a pack index the forum checks.
+// goes to the site as the player's modpack draft, with a pack index the site checks.
 (() => {
   const B = { profile: null, tab: "picks", data: null, files: [], items: [], page: 1, more: false, q: "", seq: 0, loading: false, client: null };
   const LOADERS = { fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge", vanilla: "Vanilla" };
@@ -103,7 +103,7 @@
       : c.fits
         ? `<button class="btn small primary" data-builder="client-on">${icon("plus")}Add</button>`
         : `<span class="tag">${icon("lock")}${e(games[0])}</span>`;
-    return `<article class="build-row build-pin${on ? " is-in" : ""}${c.fits ? "" : " is-off"}"><span class="build-cover"><img alt="" src="mark.png" width="32" height="32"></span><div class="build-text"><strong>Forum Client <span class="pin-tag">${icon("star")}Pinned</span></strong><small>${e(note)}</small><small class="build-meta">${icon("sparkles")}Our own mod · installed together with Fabric API</small></div>${action}</article>`;
+    return `<article class="build-row build-pin${on ? " is-in" : ""}${c.fits ? "" : " is-off"}"><span class="build-cover"><img alt="" src="mark.png" width="32" height="32"></span><div class="build-text"><strong>mcDev Client <span class="pin-tag">${icon("star")}Pinned</span></strong><small>${e(note)}</small><small class="build-meta">${icon("sparkles")}Our own mod · installed together with Fabric API</small></div>${action}</article>`;
   }
   function list() {
     const box = $("#build-list");
@@ -252,7 +252,7 @@
     const p = profile();
     const ready = parts();
     if (!s.user) {
-      dialog("Publishing the modpack", `<div class="stack"><p>The modpack is published in your name: connect a forum account.</p><div class="actions">${btn("connect", icon("link") + "Sign in with the browser", "primary")}</div></div>`);
+      dialog("Publishing the modpack", `<div class="stack"><p>The modpack is published in your name: connect an mcDev account.</p><div class="actions">${btn("connect", icon("link") + "Sign in with the browser", "primary")}</div></div>`);
       return;
     }
     // A build that cannot start must not reach the catalog.
@@ -268,7 +268,7 @@
     const left = enabled().filter((f) => FOLDERS.includes(f.folder)).length - ready.length;
     dialog(
       "Publishing the modpack",
-      `<form id="build-publish" class="stack"><p class="muted">The modpack becomes a draft on forum-minecraft.ru: add a cover and a description and send it for review. The forum will compare every file with the catalog.</p>
+      `<form id="build-publish" class="stack"><p class="muted">The modpack becomes a draft on mcDev: add a cover and a description and send it for review. mcDev will compare every file with the catalog.</p>
       <label>Title<input name="name" required minlength="3" maxlength="100" value="${e(p.name)}"></label>
       <label>The modpack in short<textarea name="summary" maxlength="300" rows="3" placeholder="Who the modpack is for and what is good about it"></textarea></label>
       <p class="faint">Files to go in: ${ready.length}${left > 0 ? ` · not from the catalog and will be left out: ${left}` : ""} · Minecraft ${e(p.game)} · ${e(LOADERS[p.loader])}</p>
@@ -280,7 +280,7 @@
       const d = Object.fromEntries(new FormData(ev.target));
       const submit = ev.target.querySelector("button:not([type])");
       submit.disabled = true;
-      $("#dialog-status").textContent = "The forum is checking the files of the modpack…";
+      $("#dialog-status").textContent = "mcDev is checking the files of the modpack…";
       try {
         const r = await invoke("forum", {
           method: "POST",
@@ -289,7 +289,7 @@
         });
         dialog(
           "The draft is created",
-          `<div class="stack"><p>The modpack “${e(d.name)}” is saved on the forum as a draft: ${Number(r.files)} files. Open it on the site, add a cover and a description and send it for review; after that it appears in the catalog and in the launcher.</p><div class="actions"><button class="btn primary" data-builder="site" data-path="${e(r.edit)}">${icon("external-link")}Open on the site</button><button class="btn" data-builder="back">To the builder</button></div></div>`,
+          `<div class="stack"><p>The modpack “${e(d.name)}” is saved on mcDev as a draft: ${Number(r.files)} files. Open it on the site, add a cover and a description and send it for review; after that it appears in the catalog and in the launcher.</p><div class="actions"><button class="btn primary" data-builder="site" data-path="${e(r.edit)}">${icon("external-link")}Open on the site</button><button class="btn" data-builder="back">To the builder</button></div></div>`,
         );
       } catch (err) {
         submit.disabled = false;
@@ -364,9 +364,9 @@
         const p = profile(),
           on = b.dataset.builder === "client-on";
         await job(async () => {
-          showActivity(on ? "Installing Forum Client and Fabric API…" : "Removing Forum Client from the profile…");
+          showActivity(on ? "Installing mcDev Client and Fabric API…" : "Removing mcDev Client from the profile…");
           await invoke("set_client", { profile: p.id, on });
-          toast(on ? `Forum Client is on in the modpack “${p.name}”. ${clientKeys()}` : `Forum Client is removed from the modpack “${p.name}”`);
+          toast(on ? `mcDev Client is on in the modpack “${p.name}”. ${clientKeys()}` : `mcDev Client is removed from the modpack “${p.name}”`);
         });
         B.client = await invoke("client_info", { profile: p.id }).catch(() => B.client);
         await refreshFiles().catch(() => {});

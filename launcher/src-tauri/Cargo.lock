@@ -1239,54 +1239,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "forum-launcher"
-version = "2.0.2"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "futures-util",
- "gdk-pixbuf",
- "hex",
- "if-addrs",
- "jni 0.22.4",
- "keyring",
- "libc",
- "md5",
- "nnnoiseless",
- "objc2-app-kit",
- "objc2-foundation",
- "os_info",
- "percent-encoding",
- "portablemc",
- "rand 0.8.8",
- "regex",
- "reqwest 0.12.28",
- "rfd",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "socket2",
- "tauri",
- "tauri-build",
- "tauri-plugin-deep-link",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tempfile",
- "tokio",
- "url",
- "uuid",
- "webkit2gtk",
- "webview2-com",
- "windows",
- "windows-core",
- "windows-sys 0.61.2",
- "x11-dl",
- "zbus",
- "zip 4.6.1",
-]
-
-[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2474,6 +2426,54 @@ dependencies = [
  "log",
  "tendril",
  "web_atoms",
+]
+
+[[package]]
+name = "mclauncher"
+version = "2.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "futures-util",
+ "gdk-pixbuf",
+ "hex",
+ "if-addrs",
+ "jni 0.22.4",
+ "keyring",
+ "libc",
+ "md5",
+ "nnnoiseless",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "os_info",
+ "percent-encoding",
+ "portablemc",
+ "rand 0.8.8",
+ "regex",
+ "reqwest 0.12.28",
+ "rfd",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "socket2",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-deep-link",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tempfile",
+ "tokio",
+ "url",
+ "uuid",
+ "webkit2gtk",
+ "webview2-com",
+ "windows",
+ "windows-core",
+ "windows-sys 0.61.2",
+ "x11-dl",
+ "zbus",
+ "zip 4.6.1",
 ]
 
 [[package]]

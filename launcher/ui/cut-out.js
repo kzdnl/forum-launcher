@@ -4,7 +4,7 @@
 (() => {
   'use strict';
   const core = window.cutCore, eng = window.filmEngine, { T, clamp } = core, { clock } = window.cutLine, { node } = window.cutPanel;
-  // The forum takes files up to 63 MB, and МТок films of two seconds to three minutes.
+  // The site takes files up to 63 MB, and МТок films of two seconds to three minutes.
   const MB = 1 << 20, MOST = 62 * MB, SHORTEST = 2 * T, LONGEST = 180 * T;
   const SIDES = [[720, '720p', 'Лёгкий файл'], [1080, '1080p', 'Подходит везде'], [1440, '1440p', 'Чётче'], [2160, '4K', 'Для больших экранов']];
   const GOODS = [[0.6, 'Меньше файл'], [1, 'Обычное'], [1.8, 'Лучшее']];
@@ -26,7 +26,7 @@
     }
     return { size: 540, fps: Math.min(30, plan.fps), good: 1, most };
   }
-  /** What stands in the way of a film to МТок, or to the videos of the forum; an empty list is a film that fits. */
+  /** What stands in the way of a film to МТок, or to the videos of the site; an empty list is a film that fits. */
   function hinders(plan, place) {
     const all = core.total(plan), out = [];
     if (place === 'video') return all < SHORTEST ? ['Ролик короче двух секунд'] : out;
@@ -63,9 +63,9 @@
       });
     }
     get busy() { return this.step === 'work'; }
-    /** Whether closing the launcher or the editor now throws away what has been done. When the forum has the film, its answer comes to the notifications as well. */
+    /** Whether closing the launcher or the editor now throws away what has been done. When the site has the film, its answer comes to the notifications as well. */
     get risks() { return this.busy && this.phase !== 'forum'; }
-    /** What the forum has said of this very film to this player. */
+    /** What the site has said of this very film to this player. */
     get there() {
       const { sent, plan } = this.cut;
       if (!sent || sent.user !== s.user) return null;
@@ -163,7 +163,7 @@
     get draft() { return { title: this.cut.plan.title || '', text: '', server: '', place: 'mtock', ...this.cut.plan.post }; }
     post() {
       const { plan } = this.cut, d = this.draft, tall = plan.h > plan.w, place = tall ? d.place : 'video', bad = hinders(plan, place);
-      if (!s.user) return `<div class="stack"><p>Чтобы выложить ролик, войдите в аккаунт форума. Ролик сохранён в редакторе и подождёт вас.</p><div class="cut-buttons"><button type="button" class="btn primary" data-out="enter">${icon('key')}<span>Войти</span></button></div></div>`;
+      if (!s.user) return `<div class="stack"><p>Чтобы выложить ролик, войдите в аккаунт mcDev. Ролик сохранён в редакторе и подождёт вас.</p><div class="cut-buttons"><button type="button" class="btn primary" data-out="enter">${icon('key')}<span>Войти</span></button></div></div>`;
       const { there } = this, lost = there?.state === 'asked';
       if (there && !lost && !this.again) return this.already(there);
       const servers = this.cut.lib.servers(), known = servers.some(x => x.address === d.server), other = this.other || (d.server && !known);
@@ -175,7 +175,7 @@
         ${tall ? `<div class="cut-field cut-pick" role="group" aria-label="Раздел"><span class="cut-label">Раздел</span><span class="cut-seg">${PLACES.map(([v, words]) => `<button type="button" data-out="place" data-v="${v}" aria-pressed="${v === place}"><span>${words}</span></button>`).join('')}</span></div>` : `<p class="cut-note">Этот ролик широкий, поэтому он попадёт в раздел «Видео». <button type="button" class="cut-link" data-out="tall">Сделать вертикальным для МТока</button></p>`}
         ${bad.map(x => `<p class="cut-note is-bad">${e(x)}</p>`).join('')}
         <div data-warn></div>
-        ${lost && !this.why ? '<p class="cut-note">Форум мог уже принять этот ролик, но его ответ не дошёл. Нажмите «Выложить» ещё раз: второго такого же не появится.</p>' : ''}
+        ${lost && !this.why ? '<p class="cut-note">mcDev мог уже принять этот ролик, но его ответ не дошёл. Нажмите «Выложить» ещё раз: второго такого же не появится.</p>' : ''}
         <p class="cut-note" data-weight></p>
         <p class="cut-why" role="alert">${e(this.why || '')}</p>
         <div class="cut-buttons"><button class="btn primary"${bad.length ? ' disabled' : ''}>${icon('upload')}<span>Выложить</span></button></div>
@@ -184,18 +184,18 @@
     /** This very film has been sent: the player hears what became of it, and it does not go there again by itself. */
     already({ state, path }) {
       const on = state === 'on';
-      return `<div class="stack"><p>${on ? 'Этот ролик уже на форуме.' : 'Этот ролик уже отправлен, форум его проверяет. Ответ придёт в уведомления.'}</p><p class="cut-note">Если изменить ролик, его можно выложить как новый.</p>
+      return `<div class="stack"><p>${on ? 'Этот ролик уже на mcDev.' : 'Этот ролик уже отправлен, mcDev его проверяет. Ответ придёт в уведомления.'}</p><p class="cut-note">Если изменить ролик, его можно выложить как новый.</p>
         <p class="cut-why" role="alert">${e(this.why || '')}</p>
-        <div class="cut-buttons">${this.page(path)}<button type="button" class="btn" data-out="again">${icon('refresh')}<span>${on ? 'Выложить заново' : 'Спросить форум ещё раз'}</span></button></div></div>`;
+        <div class="cut-buttons">${this.page(path)}<button type="button" class="btn" data-out="again">${icon('refresh')}<span>${on ? 'Выложить заново' : 'Спросить mcDev ещё раз'}</span></button></div></div>`;
     }
     page(path) {
       if (!path) return '';
-      return `<button type="button" class="btn primary" data-out="page" data-to="${e(path)}">${icon('external')}<span>${path.startsWith('/account/') ? 'Открыть уведомления' : 'Открыть на форуме'}</span></button>`;
+      return `<button type="button" class="btn primary" data-out="page" data-to="${e(path)}">${icon('external')}<span>${path.startsWith('/account/') ? 'Открыть уведомления' : 'Открыть на mcDev'}</span></button>`;
     }
     work() {
       const forum = this.phase === 'forum';
       return `<div class="stack cut-work"><div class="cut-went" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="${e(this.does)}"><i></i></div><p role="status"></p>
-        <p class="cut-note">${forum ? 'Отменить уже нельзя. Ответа можно не ждать: он придёт и в уведомления на форуме.' : 'Можно вернуться к ролику и править дальше: сохранится таким, каким был, когда вы нажали кнопку.'}</p>
+        <p class="cut-note">${forum ? 'Отменить уже нельзя. Ответа можно не ждать: он придёт и в уведомления на mcDev.' : 'Можно вернуться к ролику и править дальше: сохранится таким, каким был, когда вы нажали кнопку.'}</p>
         <div class="cut-buttons"><button type="button" class="btn" data-out="shut">${icon('minimize')}<span>Править дальше</span></button>${forum ? '' : `<button type="button" class="btn" data-out="stop">${icon('close')}<span>Отменить</span></button>`}</div></div>`;
     }
     done() {
@@ -206,15 +206,15 @@
       return `<div class="stack"><p>«${e(made.name.replace(/\.mp4$/, ''))}», ${clock(core.total(made.plan))}, ${heavy(made.bytes)}</p>${torn}
         <div class="cut-buttons">${phone() ? this.gives('btn primary') : `<button type="button" class="btn primary" data-out="folder">${icon('folder')}<span>Показать в папке</span></button>`}<button type="button" class="btn" data-out="to" data-to="mtock">${icon('upload')}<span>Выложить в МТок</span></button></div>
         <p class="cut-note">${phone() ? 'Кнопка «Поделиться» откроет ролик в YouTube, TikTok, мессенджере или другом приложении телефона.' : 'Для других площадок откройте их страницу загрузки и перетащите туда файл из папки: сам лаунчер в чужие аккаунты ничего не отправляет.'}</p>
-        <div class="cut-buttons">${phone() ? '' : `<button type="button" class="btn small" data-out="site" data-to="youtube">${icon('external')}<span>YouTube</span></button><button type="button" class="btn small" data-out="site" data-to="tiktok">${icon('external')}<span>TikTok</span></button>`}<button type="button" class="btn small" data-out="words" title="Название, ваша ссылка и метки. По ссылке в описании форум засчитывает просмотры авторам.">${icon('copy')}<span>Скопировать описание</span></button></div></div>`;
+        <div class="cut-buttons">${phone() ? '' : `<button type="button" class="btn small" data-out="site" data-to="youtube">${icon('external')}<span>YouTube</span></button><button type="button" class="btn small" data-out="site" data-to="tiktok">${icon('external')}<span>TikTok</span></button>`}<button type="button" class="btn small" data-out="words" title="Название, ваша ссылка и метки. По ссылке в описании mcDev засчитывает просмотры авторам.">${icon('copy')}<span>Скопировать описание</span></button></div></div>`;
     }
     /** A phone has no folder to look into: the film goes to the gallery, or to another app. */
     gives(first) { return `<button type="button" class="${first}" data-out="gallery">${icon('image')}<span>В галерею</span></button><button type="button" class="btn" data-out="share">${icon('external')}<span>Поделиться</span></button>`; }
-    /** What to put under a film on another site: its views count for an author when the link of the forum stands there. */
+    /** What to put under a film on another site: its views count for an author when the link of the site stands there. */
     words() {
       const { plan } = this.cut, card = plan.rows.flatMap(r => r.parts).find(p => p.kind === 'card' && /\/servers\/\d+\/$/.test(p.link || ''));
       const { title, text } = plan.post || {};
-      return [title || plan.title || this.made.name.replace(/\.mp4$/, ''), text || false, '', card && `Сервер: ${card.text}`, card && card.link, `Играю через Forum Launcher: ${this.cut.lib.link}`, '#minecraft #майнкрафт #forumlauncher'].filter(x => x !== undefined && x !== false).join('\n');
+      return [title || plan.title || this.made.name.replace(/\.mp4$/, ''), text || false, '', card && `Сервер: ${card.text}`, card && card.link, `Играю через mcLauncher: ${this.cut.lib.link}`, '#minecraft #майнкрафт #mclauncher'].filter(x => x !== undefined && x !== false).join('\n');
     }
     weigh() {
       const el = this.side.querySelector('[data-weight]'), { plan } = this.cut;
@@ -300,7 +300,7 @@
       }
     }
     stop() {
-      // The forum has it: nobody can take that back from here.
+      // The site has it: nobody can take that back from here.
       if (!this.risks) return;
       this.ctl.abort(Error('Отменено'));
       if (this.phase === 'send') invoke('film_post_stop').catch(() => {});
@@ -393,10 +393,10 @@
     }
     async send(plan, post) {
       const { cut } = this, { plan: _, ...made } = this.made, user = s.user, was = cut.sent;
-      // The number the forum gave to this film: with it the forum knows the film again, also after the launcher was closed.
+      // The number the site gave to this film: with it the site knows the film again, also after the launcher was closed.
       let file = was?.user === user && was.mark === made.mark ? was.file || 0 : 0;
       const keep = (state, more) => cut.remember({ mark: made.mark, user, made, file, state, at: Date.now(), ...more });
-      this.does = 'Отправляю на форум';
+      this.does = 'Отправляю на mcDev';
       this.phase = 'send';
       if (this.box.open) this.view();
       const bytes = new Uint8Array(await (await this.snap(plan, plan.w > plan.h ? 960 : 540)).arrayBuffer());
@@ -406,7 +406,7 @@
         if (asked) {
           file = asked;
           this.at = 1;
-          this.asks = this.ctl.signal.aborted ? 'Отменить не успели: ролик уже на форуме, ждём ответа' : 'Ролик уже на форуме, ждём ответа';
+          this.asks = this.ctl.signal.aborted ? 'Отменить не успели: ролик уже на mcDev, ждём ответа' : 'Ролик уже на mcDev, ждём ответа';
           this.phase = 'forum';
           this.holds(false);
           keep('asked');
@@ -423,7 +423,7 @@
         await keep(/^\/(mtock|media)\/./.test(path) ? 'on' : 'held', { path: path.length > '/media/'.length ? path : '/account/notifications/' });
         this.posted = answer;
       } catch (err) {
-        // It has said no: there is no film of this on the forum.
+        // It has said no: there is no film of this on the site.
         if (this.phase === 'forum' && !err?.lost) await cut.remember(null);
         throw err;
       } finally {
@@ -444,7 +444,7 @@
       bar.firstElementChild.style.width = `${p * 100}%`;
       this.side.querySelector('[role="status"]').textContent = words || `${n}%${rest > 0 ? `, осталось около ${left(rest)}` : ''}`;
     }
-    // How long the forum takes nobody can say.
+    // How long the site takes nobody can say.
     wait(words) {
       const bar = this.side.querySelector('.cut-went');
       if (!bar) return;

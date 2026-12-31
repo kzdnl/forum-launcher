@@ -34,7 +34,7 @@ const wanted = (() => {
     const ask = (command) => invoke(command, { profile: p.id }).catch(() => []);
     let left = await ask("wanted_files");
     if (!left.length) return false;
-    // A pack from an older launcher, or put in while the forum was silent: a part of the files
+    // A pack from an older launcher, or put in while the site was silent: a part of the files
     // may come from the catalogue.
     const asked = saved("wanted-asked") || {};
     if (!s.busy && left.some((x) => !x.loose) && Date.now() - (asked[p.id] || 0) > 864e5) {

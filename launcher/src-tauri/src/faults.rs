@@ -1,4 +1,4 @@
-//! Tells the forum what stopped an install, a start of the game or the launcher itself, so that
+//! Tells the site what stopped an install, a start of the game or the launcher itself, so that
 //! a fault is found and mended without the player writing about it. A note holds nothing about
 //! the person: names, keys, addresses, worlds and the chat are cut out here, before anything
 //! leaves the device. Without a network the notes wait in the launcher's folder.
@@ -29,7 +29,7 @@ const OFTEN: u64 = 3600;
 /// A fault nobody has met for so long is forgotten.
 const OLD: u64 = 14 * 86400;
 
-/// One fault, as the forum gets it.
+/// One fault, as the site gets it.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Note {
@@ -130,7 +130,7 @@ impl Note {
     }
 }
 
-/// A note in the folder, and how much of it the forum has not heard yet.
+/// A note in the folder, and how much of it the site has not heard yet.
 #[derive(Serialize, Deserialize)]
 struct Kept {
     note: Note,
@@ -221,7 +221,7 @@ pub fn keep(root: &Path, note: Note, at: u64) {
     }
 }
 
-/// Notes a fault and tells the forum about it.
+/// Notes a fault and tells the site about it.
 pub fn tell(app: &AppHandle, note: Note) {
     let Ok(root) = crate::root(app) else { return };
     keep(&root, note, now());
@@ -238,7 +238,7 @@ pub fn heard<T>(app: &AppHandle, step: &str, p: Option<&Profile>, done: Result<T
     }
     done
 }
-/// A pack whose archive did not open is only half checked: the player reads it, and so does the forum.
+/// A pack whose archive did not open is only half checked: the player reads it, and so does the site.
 pub fn unseen(app: &AppHandle, done: &crate::install::Installed) {
     if let Some(note) = done.unseen.as_ref().and_then(|stop| Note::stopped("repair", stop)) {
         tell(app, note.of(&done.profile));
@@ -327,7 +327,7 @@ fn left(folder: &Path) -> Option<Note> {
 }
 
 /// Notes what stopped the launcher before its window. There is no window to wait behind, so the
-/// forum gets a few seconds to hear it; otherwise the next start tells.
+/// site gets a few seconds to hear it; otherwise the next start tells.
 #[cfg(desktop)]
 pub fn tell_last(note: Note, wait: Duration) {
     let Some(root) = crate::HOME.get().cloned() else { return };
@@ -342,7 +342,7 @@ pub fn tell_last(note: Note, wait: Duration) {
     }
 }
 
-/// Tells the forum what it has not heard yet.
+/// Tells the site what it has not heard yet.
 async fn send(http: &reqwest::Client, root: &Path, now: u64) {
     static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _one = ONE.lock().await;
@@ -363,7 +363,7 @@ async fn send(http: &reqwest::Client, root: &Path, now: u64) {
         }
         let body = Note { count: kept.waits, ..kept.note };
         let res = http.post(address.clone()).json(&body).timeout(Duration::from_secs(40)).send().await;
-        // A note the forum cannot read it will not read later either; everything else waits.
+        // A note the site cannot read it will not read later either; everything else waits.
         if !res.is_ok_and(|r| r.status().is_success() || matches!(r.status().as_u16(), 400 | 413)) {
             return;
         }
@@ -465,7 +465,7 @@ pub async fn support_send(app: AppHandle, key: String, words: String, fault: boo
     Ok(said)
 }
 
-/// Brings a letter to the forum: with the account of the player, and without one when there is
+/// Brings a letter to the site: with the account of the player, and without one when there is
 /// none or it has ended.
 pub async fn post_letter(app: &AppHandle, letter: &serde_json::Value) -> Result<reqwest::Response, String> {
     let http = app.state::<crate::AppState>().http.clone();
@@ -646,8 +646,8 @@ fn clean(text: &str, names: &[String]) -> String {
             false => format!("{}<address>", &c[1]),
         })
         .into_owned();
-    // A host of the game or of the forum is a fault to mend; any other is the player's server.
-    const KNOWN: [&str; 9] = ["mojang", "minecraft.net", "minecraftservices", "forum-minecraft", "modrinth", "curseforge", "forgecdn", "fabricmc", "github"];
+    // A host of the game or of the site is a fault to mend; any other is the player's server.
+    const KNOWN: [&str; 10] = ["mojang", "minecraft.net", "minecraftservices", "mcdev.su", "forum-minecraft", "modrinth", "curseforge", "forgecdn", "fabricmc", "github"];
     out = rules
         .unknown
         .replace_all(&out, |c: &Captures| match KNOWN.iter().any(|k| c[2].contains(k)) {
@@ -752,7 +752,7 @@ mod tests {
     }
     #[test]
     fn a_work_left_in_the_middle_is_told_at_the_next_start() {
-        let dir = std::env::temp_dir().join(format!("forum-open-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mcdev-open-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let mut note = Note::new("install", "", "");
         note.resource = 7;
@@ -875,7 +875,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn notes_wait_for_the_forum() {
+    async fn notes_wait_for_the_site() {
         let root = tempfile::tempdir().unwrap();
         keep(root.path(), Note::new("start", "final", "Не запустилось").with("log", ""), 100);
         // Nothing answers here: the note stays.
@@ -883,7 +883,7 @@ mod tests {
         send(&nowhere, root.path(), 200).await;
         let file = notes(root.path()).remove(0);
         assert_eq!(read(&file).unwrap().waits, 1);
-        // One the forum has heard an hour ago and one it has not heard for two weeks.
+        // One the site has heard an hour ago and one it has not heard for two weeks.
         write(&file, &Kept { waits: 0, sent: 200, ..read(&file).unwrap() });
         send(&nowhere, root.path(), 300).await;
         assert!(file.exists());

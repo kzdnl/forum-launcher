@@ -1,4 +1,4 @@
-//! Music for films. It lies on the forum with a list that says who has made each piece and where
+//! Music for films. It lies on the site with a list that says who has made each piece and where
 //! it is from; all of it is given to everybody by its makers (CC0). A piece comes to the computer
 //! when it is wanted for the first time and stays.
 
@@ -28,7 +28,7 @@ fn folder(root: &Path) -> PathBuf {
     root.join("music")
 }
 
-/// The list as it was when the forum was asked last.
+/// The list as it was when the site was asked last.
 fn known(root: &Path) -> Vec<Tune> {
     fs::read(folder(root).join("list.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
@@ -60,13 +60,13 @@ async fn list(root: &Path, http: &Client) -> Result<Vec<Tune>> {
     }
 }
 
-/// Brings a piece from the forum when it is not here yet.
+/// Brings a piece from the site when it is not here yet.
 pub async fn bring(root: &Path, http: &Client, slug: &str) -> Result<()> {
     if file(root, slug).is_some() {
         return Ok(());
     }
     let list = list(root, http).await?;
-    let tune = list.iter().find(|t| t.slug == slug).ok_or("Такой музыки на форуме больше нет. Выберите другую")?;
+    let tune = list.iter().find(|t| t.slug == slug).ok_or("Такой музыки на mcDev больше нет. Выберите другую")?;
     let artifact = net::Artifact { size: tune.size, sha512: "", sha256: &tune.sha256 };
     net::download(http, &[net::site_url(&format!("/static/music/{slug}.ogg"))?], &place(root, tune), artifact, None, &folder(root), None).await.map_err(|e| e.message)
 }

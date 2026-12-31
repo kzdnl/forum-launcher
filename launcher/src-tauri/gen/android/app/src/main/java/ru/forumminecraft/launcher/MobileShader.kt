@@ -20,7 +20,9 @@ import java.util.zip.ZipOutputStream
 internal object MobileShader {
     private const val transmittance = "assets/minecraft/shaders/include/oit_add_transmittance.glsl"
     private const val terrain = "assets/sodium/shaders/blocks/block_layer_opaque.vsh"
-    private const val ours = "forum-launcher-android-"
+    private const val ours = "mclauncher-android-"
+    /** The same before 2.1.0: such a pack leaves the game with its file. */
+    private const val former = "forum-launcher-android-"
 
     class Pack(val name: String, val bytes: ByteArray, val forSodium: Boolean)
 
@@ -35,7 +37,7 @@ internal object MobileShader {
             check(packs.isDirectory || packs.mkdirs())
             save(pack, made.bytes)
         }
-        packs.listFiles().orEmpty().filter { it.name.startsWith(ours) && it.name != made.name }.forEach { it.delete() }
+        packs.listFiles().orEmpty().filter { mine(it.name) && it.name != made.name }.forEach { it.delete() }
         if (options.length() > 2_097_152) return
         val text = if (options.isFile) options.readText() else ""
         val line = Regex("(?m)^resourcePacks:([^\\r\\n]*)").find(text)
@@ -56,6 +58,8 @@ internal object MobileShader {
         save(options, next.toByteArray())
     }
 
+    private fun mine(name: String) = name.startsWith(ours) || name.startsWith(former)
+
     /** The packs the game loads, from the lowest up, with this one of the launcher among them. */
     fun order(current: List<String>, id: String, neoforge: Boolean): List<String> {
         // A game whose packs were ever changed names its own files in the list too. They and the
@@ -64,7 +68,7 @@ internal object MobileShader {
         // NeoForge appends mandatory mod packs unless they already appear in the list.
         val game = listOf("vanilla", "fabric")
         val providers = if (neoforge) listOf("mod_resources", "mod/sodium") else emptyList()
-        val clean = current.filterNot { it.startsWith("file/$ours") && it != id }
+        val clean = current.filterNot { it.startsWith("file/") && mine(it.removePrefix("file/")) && it != id }
         if (id in clean && providers.all { it in clean } && (game + providers).all { clean.indexOf(it) < clean.indexOf(id) }) return clean
         val updated = clean.filterNot { it == id }.toMutableList()
         updated.addAll(updated.indexOfLast { it in game } + 1, providers.filterNot { it in updated })
@@ -84,7 +88,7 @@ internal object MobileShader {
         fun number(key: String) = Regex("\"$key\"\\s*:\\s*(\\d+)").find(about)?.groupValues?.get(1)
         val format = "[${number("resource_major") ?: return null},${number("resource_minor") ?: "0"}]"
         val version = Regex("\"id\"\\s*:\\s*\"([\\w.-]{1,40})\"").find(about)?.groupValues?.get(1) ?: return null
-        files["pack.mcmeta"] = """{"pack":{"description":"Forum Launcher · Android","min_format":$format,"max_format":$format}}"""
+        files["pack.mcmeta"] = """{"pack":{"description":"mcLauncher · Android","min_format":$format,"max_format":$format}}"""
         val encoded = ByteArrayOutputStream()
         ZipOutputStream(encoded).use { out ->
             for ((name, text) in files) {

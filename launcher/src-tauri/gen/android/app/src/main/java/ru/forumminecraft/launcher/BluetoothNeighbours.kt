@@ -137,7 +137,7 @@ class NearbyBook<D>(private val mine: String) {
 /**
  * «Игроки рядом» without a common network. The launcher names itself in a Bluetooth LE
  * advertisement, gives its beacon to whoever connects, and reads the beacons of the launchers
- * it hears. Bluetooth only finds the players: the game goes over Wi-Fi or through the forum.
+ * it hears. Bluetooth only finds the players: the game goes over Wi-Fi or through the site.
  *
  * All of it lives on one thread, where settle() brings it from any state to what is wanted now.
  * Bluetooth fails in many ways, differently on every phone, so all failures end alike: what is
@@ -145,7 +145,7 @@ class NearbyBook<D>(private val mine: String) {
  */
 @SuppressLint("MissingPermission") // state() looks at the permissions before anything starts.
 class BluetoothNeighbours(private val context: Context, private val tell: (JSObject) -> Unit) {
-    private val work = object : Handler(HandlerThread("forum-bluetooth").apply { start() }.looper) {
+    private val work = object : Handler(HandlerThread("mcdev-bluetooth").apply { start() }.looper) {
         override fun dispatchMessage(msg: Message) {
             try {
                 super.dispatchMessage(msg)
@@ -469,7 +469,7 @@ class BluetoothNeighbours(private val context: Context, private val tell: (JSObj
     }
 
     companion object {
-        private const val TAG = "ForumLauncher"
+        private const val TAG = "mcLauncher"
         private const val RETRY = 30_000L
         private val SERVICE = ParcelUuid.fromString("c7b41d7c-f971-432a-bcaf-728b961a4c0e")
         private val BEACON = UUID.fromString("d204c563-38bb-470f-9342-c2199531e357")

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Build the universal Forum Launcher disk image on a Mac, also on one with no Finder session.
+"""Build the universal mcLauncher disk image on a Mac, also on one with no Finder session.
 
 With --built the programs come ready from cross-macos.py, and the Mac only packs and signs them.
+The second image holds the same app under the name it had before 2.1.0: a launcher of those days
+looks for that name in its update and would find nothing in the first one (src/former.rs).
 """
 import argparse
 import hashlib
@@ -17,8 +19,8 @@ import tempfile
 
 
 LAUNCHER = Path(__file__).resolve().parents[1]
-APP = "Forum Launcher.app"
-DMG = "Forum-Launcher-macOS.dmg"
+NAME = "mcLauncher"
+IMAGES = {NAME: "mcLauncher-macOS.dmg", "Forum Launcher": "Forum-Launcher-macOS.dmg"}
 IDENTIFIER = "ru.forumminecraft.launcher"
 # Without these words macOS ends the program at the first question instead of asking the player.
 REASONS = ("NSMicrophoneUsageDescription", "NSLocalNetworkUsageDescription", "NSAppleEventsUsageDescription",
@@ -36,11 +38,11 @@ def output(*args):
 def check_app(app, version):
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     if (info["CFBundleIdentifier"] != IDENTIFIER or info["CFBundleShortVersionString"] != version
-            or info["CFBundleVersion"] != version or info["CFBundleExecutable"] != "forum-launcher"
+            or info["CFBundleVersion"] != version or info["CFBundleExecutable"] != "mclauncher"
             or not all(info.get(name) for name in REASONS)
-            or "forumcraft" not in str(info.get("CFBundleURLTypes"))):
+            or not all(scheme in str(info.get("CFBundleURLTypes")) for scheme in ("mcdev", "forumcraft"))):
         sys.exit("Wrong macOS app, version, links or privacy declarations")
-    program = app / "Contents/MacOS/forum-launcher"
+    program = app / "Contents/MacOS/mclauncher"
     if set(output("lipo", "-archs", program).split()) != {"arm64", "x86_64"}:
         sys.exit("Expected a universal arm64 + x86_64 launcher")
     if not (app / "Contents/Resources/NOTICE").is_file():
@@ -62,9 +64,9 @@ def build(dest, built):
     os.environ["CARGO_TARGET_DIR"] = str(target)
     cli = ["tauri"] if shutil.which("tauri") else ["cargo", "tauri"]
     if built:
-        program = target / "universal-apple-darwin/release/forum-launcher"
+        program = target / "universal-apple-darwin/release/mclauncher"
         program.parent.mkdir(parents=True, exist_ok=True)
-        run("lipo", "-create", "-output", program, built / "forum-launcher-arm64", built / "forum-launcher-x86_64")
+        run("lipo", "-create", "-output", program, built / "mclauncher-arm64", built / "mclauncher-x86_64")
         program.chmod(0o755)
         run(*cli, "bundle", "--ci", "--target", "universal-apple-darwin", "--bundles", "app", "--no-sign")
     else:
@@ -72,21 +74,24 @@ def build(dest, built):
     with tempfile.TemporaryDirectory(dir=dest) as tmp:
         stage = Path(tmp) / "volume"
         stage.mkdir()
-        app = stage / APP
-        run("ditto", target / "universal-apple-darwin/release/bundle/macos" / APP, app)
+        app = stage / f"{NAME}.app"
+        run("ditto", target / "universal-apple-darwin/release/bundle/macos" / app.name, app)
         (stage / "Applications").symlink_to("/Applications")
         # There is no certificate of Apple: the signature only says that nothing in the app was
         # changed. The hardened runtime is left out, for it would ask for one more permission
         # for the microphone and for the players of music and gives nothing without a notary.
         run("codesign", "--force", "--timestamp=none", "--sign", "-", app)
-        check_app(app, version)
-        image = Path(tmp) / DMG
-        run("hdiutil", "create", "-quiet", "-format", "UDZO", "-fs", "HFS+", "-volname", "Forum Launcher",
-            "-srcfolder", stage, image)
-        run("hdiutil", "verify", "-quiet", image)
-        digest = hashlib.sha256(image.read_bytes()).hexdigest()
-        image.replace(dest / DMG)
-        print(f"{version}  {digest}  {dest / DMG}")
+        for name, file in IMAGES.items():
+            # The signature is of what lies in the app: another name of the folder leaves it whole.
+            app = app.rename(stage / f"{name}.app")
+            check_app(app, version)
+            image = Path(tmp) / file
+            run("hdiutil", "create", "-quiet", "-format", "UDZO", "-fs", "HFS+", "-volname", name,
+                "-srcfolder", stage, image)
+            run("hdiutil", "verify", "-quiet", image)
+            digest = hashlib.sha256(image.read_bytes()).hexdigest()
+            image.replace(dest / file)
+            print(f"{version}  {digest}  {dest / file}")
 
 
 if __name__ == "__main__":

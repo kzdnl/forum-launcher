@@ -1,4 +1,4 @@
-// Forum Visuals: the resource pack the forum draws for the player's choice of
+// mcDev Visuals: the resource pack the site draws for the player's choice of
 // skies, title-screen background and crosshair. The launcher stores it in the
 // profile and lists it above the other packs in options.txt.
 use crate::{
@@ -13,7 +13,9 @@ use sha2::{Digest, Sha256};
 use std::{fs, path::Path};
 use tauri::{AppHandle, State};
 
-const PACK: &str = "forum-visuals.zip";
+const PACK: &str = "mcdev-visuals.zip";
+/// The name of the pack before 2.1.0.
+const FORMER: &str = "forum-visuals.zip";
 const LIMIT: u64 = 48 * 1024 * 1024;
 
 #[derive(Deserialize)]
@@ -43,10 +45,10 @@ async fn fetch(state: &AppState, token: Option<&str>, path: &str) -> Result<reqw
         .map_err(|e| error(e.without_url()))?;
     let status = res.status();
     if status == 401 {
-        return Err("Сессия форума истекла. Подключите аккаунт заново.".into());
+        return Err("Сессия mcDev истекла. Подключите аккаунт заново.".into());
     }
     if !status.is_success() {
-        // The forum explains a refusal, such as a Premium theme, in one line.
+        // The site explains a refusal, such as a Premium theme, in one line.
         let text = res.text().await.unwrap_or_default();
         let text = text.trim();
         if status.as_u16() < 500
@@ -56,7 +58,7 @@ async fn fetch(state: &AppState, token: Option<&str>, path: &str) -> Result<reqw
         {
             return Err(text.to_string());
         }
-        return Err(format!("Форум не отдал визуалы ({})", status.as_u16()));
+        return Err(format!("mcDev не отдал визуалы ({})", status.as_u16()));
     }
     Ok(res)
 }
@@ -104,6 +106,20 @@ pub(crate) fn list_pack(game: &Path, pack: &str, on: bool) -> Result<()> {
     write_bytes(&path, (lines.join("\n") + "\n").as_bytes())
 }
 
+/// The pack that an earlier launcher has put into the game takes the name of today and stays in its
+/// place among the others.
+pub fn settle(game: &Path) -> Result<()> {
+    let old = safe_join(game, &format!("resourcepacks/{FORMER}"))?;
+    if !old.is_file() {
+        return Ok(());
+    }
+    let options = safe_join(game, "options.txt")?;
+    if let Ok(text) = fs::read_to_string(&options) {
+        write_bytes(&options, text.replace(&format!("\"file/{FORMER}\""), &format!("\"file/{PACK}\"")).as_bytes())?;
+    }
+    fs::rename(&old, old.with_file_name(PACK)).map_err(error)
+}
+
 // An empty choice takes the pack out of the profile.
 #[tauri::command]
 pub async fn apply_visuals(
@@ -120,6 +136,7 @@ pub async fn apply_visuals(
     let selected = profiles::read(&root, &profile)?;
     let game = profiles::profile_dir(&root, &selected.id)?.join(".minecraft");
     let file = safe_join(&game, &format!("resourcepacks/{PACK}"))?;
+    settle(&game)?;
     if choice.is_empty() {
         tauri::async_runtime::spawn_blocking(move || {
             if file.is_file() {
@@ -145,13 +162,13 @@ pub async fn apply_visuals(
         || pack.size > LIMIT
         || pack.sha256.len() != 64
     {
-        return Err("Форум описал пакет визуалов с ошибкой".into());
+        return Err("mcDev описал пакет визуалов с ошибкой".into());
     }
     let mut res = fetch(&state, token.as_deref(), &pack.url).await?;
     let mut data = Vec::with_capacity(pack.size as usize);
     while let Some(chunk) = res.chunk().await.map_err(|e| error(e.without_url()))? {
         if (data.len() + chunk.len()) as u64 > pack.size {
-            return Err("Пакет визуалов больше, чем обещал форум".into());
+            return Err("Пакет визуалов больше, чем обещал mcDev".into());
         }
         data.extend_from_slice(&chunk);
     }
@@ -187,7 +204,7 @@ mod tests {
         list_pack(game, PACK, true).unwrap();
         assert_eq!(
             fs::read_to_string(game.join("options.txt")).unwrap(),
-            "resourcePacks:[\"vanilla\",\"file/forum-visuals.zip\"]\n"
+            "resourcePacks:[\"vanilla\",\"file/mcdev-visuals.zip\"]\n"
         );
         fs::write(
             game.join("options.txt"),
@@ -198,7 +215,7 @@ mod tests {
         list_pack(game, PACK, true).unwrap();
         assert_eq!(
             fs::read_to_string(game.join("options.txt")).unwrap(),
-            "version:3955\nresourcePacks:[\"vanilla\",\"file/Faithful.zip\",\"file/forum-visuals.zip\"]\nlang:ru_ru\n"
+            "version:3955\nresourcePacks:[\"vanilla\",\"file/Faithful.zip\",\"file/mcdev-visuals.zip\"]\nlang:ru_ru\n"
         );
         list_pack(game, PACK, false).unwrap();
         assert_eq!(
@@ -207,6 +224,21 @@ mod tests {
         );
         let empty = tempfile::tempdir().unwrap();
         list_pack(empty.path(), PACK, false).unwrap();
+        settle(empty.path()).unwrap();
         assert!(!empty.path().join("options.txt").exists());
+    }
+
+    #[test]
+    fn a_pack_of_the_former_name_keeps_its_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let (game, packs) = (dir.path(), dir.path().join("resourcepacks"));
+        fs::create_dir(&packs).unwrap();
+        fs::write(packs.join(FORMER), "pack").unwrap();
+        fs::write(game.join("options.txt"), "resourcePacks:[\"vanilla\",\"file/forum-visuals.zip\",\"file/Faithful.zip\"]\nlang:ru_ru\n").unwrap();
+        for _ in 0..2 {
+            settle(game).unwrap();
+            assert_eq!(fs::read_to_string(game.join("options.txt")).unwrap(), "resourcePacks:[\"vanilla\",\"file/mcdev-visuals.zip\",\"file/Faithful.zip\"]\nlang:ru_ru\n");
+            assert!(!packs.join(FORMER).exists() && fs::read_to_string(packs.join(PACK)).unwrap() == "pack");
+        }
     }
 }

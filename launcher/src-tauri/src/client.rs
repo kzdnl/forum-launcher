@@ -1,6 +1,6 @@
-// Forum Client, the forum's game mod. The launcher keeps it in Fabric profiles of
+// mcDev Client, the site's game mod. The launcher keeps it in Fabric profiles of
 // the game versions it is built for, next to Fabric API from the catalog, and hands
-// it a token of the forum account at every start, so other players with the mod
+// it a token of the site account at every start, so other players with the mod
 // see the player's badge, looks, wardrobe and microphone.
 use crate::{
     appearance::write_bytes,
@@ -16,11 +16,14 @@ use sha2::{Digest, Sha256};
 use std::{fs, path::Path};
 use tauri::{AppHandle, State};
 
+/// The player has turned the mod off. This mark and the next are named as before 2.1.0, or the
+/// profiles that have them would lose the choice.
 const OFF: &str = "forum-client.off";
 /// The mark of a profile whose game did not start with the mod: the sum of the file it was,
 /// so the next build of the mod is tried again.
 const FAILED: &str = "forum-client.failed";
-const PREFIX: &str = "forum-client-";
+/// The mod's own files, and those of the days when it was Forum Client: only one may stay.
+const PREFIXES: [&str; 2] = ["mcdev-client-", "forum-client-"];
 const LIMIT: u64 = 16 * 1024 * 1024;
 
 #[derive(Deserialize)]
@@ -34,7 +37,7 @@ struct Manifest {
     size: u64,
     #[serde(default)]
     requires: Vec<Requirement>,
-    // The game versions the mod is built for; a forum before per-version builds
+    // The game versions the mod is built for; a site before per-version builds
     // leaves it out.
     #[serde(default)]
     games: Vec<String>,
@@ -75,9 +78,13 @@ fn mods(root: &Path, p: &Profile) -> Result<std::path::PathBuf> {
     )
 }
 
-fn ours(name: &str) -> bool {
+fn named(name: &str, end: &str) -> bool {
     let name = name.to_ascii_lowercase();
-    name.starts_with(PREFIX) && name.ends_with(".jar")
+    PREFIXES.iter().any(|prefix| name.starts_with(prefix)) && name.ends_with(end)
+}
+
+fn ours(name: &str) -> bool {
+    named(name, ".jar")
 }
 
 // The player can turn the mod off here or in the profile's mod list.
@@ -89,13 +96,7 @@ fn enabled(root: &Path, p: &Profile) -> Result<bool> {
     let Ok(list) = fs::read_dir(&dir) else {
         return Ok(true);
     };
-    for e in list.flatten() {
-        let name = e.file_name().to_string_lossy().to_ascii_lowercase();
-        if name.starts_with(PREFIX) && name.ends_with(".jar.disabled") {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+    Ok(!list.flatten().any(|e| named(&e.file_name().to_string_lossy(), ".jar.disabled")))
 }
 
 fn installed(dir: &Path) -> Vec<std::path::PathBuf> {
@@ -127,12 +128,16 @@ pub fn suspect(crash: &Crash, ours: Option<Ours>) -> bool {
     ours == Some(Ours::Client) || matches!(crash, Crash::Unknown | Crash::Native(_) | Crash::Hung { loading: true })
 }
 
+/// The folder of the mod's settings in a game. The mod keeps it as it was before 2.1.0: the settings
+/// of the players are there, and an older launcher goes on writing the account into it.
+pub const CONFIG: &str = "config/forumclient";
+
 /// The mod counts the starts that failed and after two in a row leaves the game untouched (Run.java). One
 /// that something else has stopped, or the player, is taken off the count: a driver without OpenGL would
 /// bring the game up without the functions of the mod.
 pub fn cleared(profile: &Path, window: Option<&str>, began: std::time::SystemTime) {
     let game = profile.join(".minecraft");
-    let name = window.map_or_else(|| "config/forumclient/run.json".to_owned(), |nick| format!("config/forumclient/windows/{nick}/run.json"));
+    let name = window.map_or_else(|| format!("{CONFIG}/run.json"), |nick| format!("{CONFIG}/windows/{nick}/run.json"));
     let Ok(file) = safe_join(&game, &name) else { return };
     let Some(mut run) = fs::read(&file).ok().and_then(|f| serde_json::from_slice::<serde_json::Value>(&f).ok()) else { return };
     let began = began.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
@@ -186,7 +191,7 @@ async fn manifest(state: &AppState, game: &str) -> Result<(Option<Manifest>, Vec
         || !ours(&m.filename)
         || m.filename.contains(['/', '\\'])
     {
-        return Err("Форум описал Forum Client с ошибкой".into());
+        return Err("mcDev описал mcDev Client с ошибкой".into());
     }
     let games = if m.games.is_empty() {
         vec![m.minecraft.clone()]
@@ -204,17 +209,17 @@ async fn download(state: &AppState, m: &Manifest) -> Result<Vec<u8>> {
         .await
         .map_err(|e| error(e.without_url()))?;
     if !res.status().is_success() {
-        return Err(format!("Форум не отдал Forum Client ({})", res.status()));
+        return Err(format!("mcDev не отдал mcDev Client ({})", res.status()));
     }
     let mut data = Vec::with_capacity(m.size as usize);
     while let Some(chunk) = res.chunk().await.map_err(|e| error(e.without_url()))? {
         if (data.len() + chunk.len()) as u64 > m.size {
-            return Err("Forum Client больше, чем обещал форум".into());
+            return Err("mcDev Client больше, чем обещал mcDev".into());
         }
         data.extend_from_slice(&chunk);
     }
     if data.len() as u64 != m.size || hex::encode(Sha256::digest(&data)) != m.sha256 {
-        return Err("Forum Client повредился при загрузке".into());
+        return Err("mcDev Client повредился при загрузке".into());
     }
     Ok(data)
 }
@@ -241,7 +246,7 @@ async fn account_file(state: &AppState, game: &Path, token: Option<&str>) -> Res
             }
         }
     }
-    let file = safe_join(game, "config/forumclient/account.json")?;
+    let file = safe_join(game, &format!("{CONFIG}/account.json"))?;
     write_bytes(&file, account.to_string().as_bytes())?;
     #[cfg(unix)]
     {
@@ -251,7 +256,7 @@ async fn account_file(state: &AppState, game: &Path, token: Option<&str>) -> Res
     Ok(())
 }
 
-/// Puts the current Forum Client into a fitting profile before the game starts. A
+/// Puts the current mcDev Client into a fitting profile before the game starts. A
 /// profile of another version or loader loses the mod; nothing here stops the game.
 pub async fn prepare(
     progress: &net::Progress,
@@ -281,7 +286,7 @@ pub async fn prepare(
         if stem.is_empty() || has_mod(&dir, &stem) {
             continue;
         }
-        progress(format!("Forum Client: устанавливаем {}", need.title).into());
+        progress(format!("mcDev Client: устанавливаем {}", need.title).into());
         install::ensure_mod(progress, &state.http, root, need.resource, p, token).await?;
         if !has_mod(&dir, &stem) {
             return Err(format!("{} не установился", need.title));
@@ -292,7 +297,7 @@ pub async fn prepare(
         .map(|b| hex::encode(Sha256::digest(&b)) == m.sha256)
         .unwrap_or(false);
     if !current {
-        progress(format!("Forum Client {}", m.version).into());
+        progress(format!("mcDev Client {}", m.version).into());
         let data = download(state, &m).await?;
         write_bytes(&target, &data)?;
     }
@@ -337,13 +342,13 @@ pub async fn client_info(
 }
 
 /// Gives a running game the account of a player who signed in after its start: the mod
-/// finds the new file by itself. A game without Forum Client has nothing to be given.
+/// finds the new file by itself. A game without mcDev Client has nothing to be given.
 #[tauri::command]
 pub async fn game_account(app: AppHandle, state: State<'_, AppState>, profile: String) -> Result<()> {
     let root = root(&app)?;
     let p = profiles::read(&root, &profile)?;
     let game = profiles::profile_dir(&root, &p.id)?.join(".minecraft");
-    if !safe_join(&game, "config/forumclient/account.json")?.is_file() {
+    if !safe_join(&game, &format!("{CONFIG}/account.json"))?.is_file() {
         return Ok(());
     }
     match session(&app)? {
@@ -367,8 +372,7 @@ pub async fn set_client(
     let dir = mods(&root, &p)?;
     if let Ok(list) = fs::read_dir(&dir) {
         for e in list.flatten() {
-            let name = e.file_name().to_string_lossy().to_ascii_lowercase();
-            if name.starts_with(PREFIX) && name.ends_with(".jar.disabled") {
+            if named(&e.file_name().to_string_lossy(), ".jar.disabled") {
                 fs::remove_file(e.path()).map_err(error)?;
             }
         }
@@ -421,7 +425,7 @@ mod tests {
             version: "1.0.0".into(),
             minecraft: "1.21.1".into(),
             loader: "fabric".into(),
-            filename: "forum-client-1.0.0+1.21.1.jar".into(),
+            filename: "mcdev-client-1.0.0+1.21.1.jar".into(),
             url: "/api/launcher/client/jar?v=0".into(),
             sha256: "0".repeat(64),
             size: 1,
@@ -445,7 +449,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let began = std::time::UNIX_EPOCH + std::time::Duration::from_millis(5_000);
         let said = |name: &str, stage: &str, at: u64| {
-            let file = dir.path().join(".minecraft/config/forumclient").join(name);
+            let file = dir.path().join(".minecraft").join(CONFIG).join(name);
             fs::create_dir_all(file.parent().unwrap()).unwrap();
             fs::write(&file, serde_json::json!({"version": "2.4.0", "stage": stage, "at": at, "starts": 1, "skips": ["SkyMixin"]}).to_string()).unwrap();
             file
@@ -485,15 +489,16 @@ mod tests {
 
     #[test]
     fn finds_its_own_files() {
-        assert!(ours("forum-client-1.0.0+1.21.1.jar"));
+        assert!(ours("mcdev-client-1.0.0+1.21.1.jar") && ours("forum-client-1.0.0+1.21.1.jar"));
         assert!(ours("Forum-Client-2.jar"));
-        assert!(!ours("forum-client-1.0.0+1.21.1.jar.disabled"));
+        assert!(!ours("mcdev-client-1.0.0+1.21.1.jar.disabled") && named("forum-client-1.0.0+1.21.1.jar.disabled", ".jar.disabled"));
         assert!(!ours("fabric-api-0.116.jar"));
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("fabric-api-0.116.19+1.21.1.jar"), b"x").unwrap();
         fs::write(dir.path().join("forum-client-0.9.jar"), b"x").unwrap();
+        fs::write(dir.path().join("mcdev-client-1.0.jar"), b"x").unwrap();
         assert!(has_mod(dir.path(), "fabric-api"));
         assert!(!has_mod(dir.path(), "sodium"));
-        assert_eq!(installed(dir.path()).len(), 1);
+        assert_eq!(installed(dir.path()).len(), 2);
     }
 }

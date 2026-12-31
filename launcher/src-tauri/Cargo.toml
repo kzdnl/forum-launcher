@@ -1,14 +1,14 @@
 [package]
-name = "forum-launcher"
-version = "2.0.2"
+name = "mclauncher"
+version = "2.1.0"
 edition = "2021"
 license = "GPL-3.0-only"
-description = "Minecraft launcher for forum-minecraft.ru"
-authors = ["Forum Minecraft <support@forum-minecraft.ru>"]
-homepage = "https://forum-minecraft.ru/launcher/"
+description = "Minecraft launcher for mcdev.su"
+authors = ["mcDev <support@mcdev.su>"]
+homepage = "https://mcdev.su/launcher/"
 
 [lib]
-name = "forum_launcher"
+name = "mclauncher_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

@@ -121,7 +121,7 @@ mod tests {
         for (text, said) in [
             ("Архив повреждён", "The archive is damaged"),
             (" Архив повреждён\n", " The archive is damaged\n"),
-            ("Загрузка Forum Launcher 2.0.0", "Downloading Forum Launcher 2.0.0"),
+            ("Загрузка mcLauncher 2.0.0", "Downloading mcLauncher 2.0.0"),
             ("Не удалось загрузить client.jar (нет связи)", "Could not download client.jar (no connection)"),
             ("ему нужен «Архив повреждён»", "it needs “Архив повреждён”"),
             ("a plain text", "a plain text"),

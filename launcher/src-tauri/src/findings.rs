@@ -2,7 +2,7 @@
 //!
 //! The rules and their tests are taken from Millida Launcher (https://github.com/millida/launcher,
 //! GPL-3.0, tree f50416e6403844c3570b358972b780d1ba3e8a26: engine/game/crashcause.rs), whose authors have checked them against the crashes of their players.
-//! Changed for Forum Launcher: only what a repair needs is kept, and the mods of this launcher
+//! Changed for mcLauncher: only what a repair needs is kept, and the mods of this launcher
 //! stand in place of theirs.
 /// A line of the log sets the level for itself and for what goes on after it (a stack, «Caused by»):
 /// `Some(true)` for a warning or a note the game lived through, `Some(false)` for an error or a crash
@@ -239,7 +239,7 @@ impl ModRef {
     }
 }
 /// What a loader said stopped it, one line at a time. `range` is always in the
-/// predicate syntax of the forum's replacement (`>=1.2 <2`, `*`), whatever notation
+/// predicate syntax of the site's replacement (`>=1.2 <2`, `*`), whatever notation
 /// the loader printed.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LoaderFinding {
@@ -1039,9 +1039,9 @@ enum FrameRole {
 fn frame_role(method: &str) -> FrameRole {
     let low = method.to_lowercase();
     if let Some(owner) = mixin_owner(&low) {
-        return if matches!(owner.as_str(), "forumclient" | "customskinloader") { FrameRole::Builtin } else { FrameRole::Mod(FrameCulprit::Mixin(owner)) };
+        return if matches!(owner.as_str(), "mcdevclient" | "forumclient" | "customskinloader") { FrameRole::Builtin } else { FrameRole::Mod(FrameCulprit::Mixin(owner)) };
     }
-    if ["ru.forumminecraft.", "customskinloader."].iter().any(|p| low.starts_with(p)) {
+    if ["su.mcdev.", "ru.forumminecraft.", "customskinloader."].iter().any(|p| low.starts_with(p)) {
         return FrameRole::Builtin;
     }
     if FRAMEWORK.iter().chain(LIBRARIES.iter()).any(|p| low.starts_with(p)) {

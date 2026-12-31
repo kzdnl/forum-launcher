@@ -24,7 +24,7 @@ pub fn of(url: &Url) -> Option<Url> {
     answers(server.host_str()?, server.port_or_known_default()?).then_some(server)
 }
 
-/// For the forum: straight, which is faster, and through the proxy only where there is no other
+/// For the site: straight, which is faster, and through the proxy only where there is no other
 /// way out, as in a school or an office.
 pub fn last(url: &Url) -> Option<Url> {
     let server = system(url)?;

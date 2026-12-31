@@ -67,7 +67,7 @@ object GameEnd {
         reason == CRASH_NATIVE || reason == INITIALIZATION_FAILURE || (reason == SIGNALED && status != SIGKILL && status < FIRST_OF_SYSTEM) ->
             "Игра упала из-за ошибки движка или видеодрайвера. Подробности в журнале профиля"
         reason == SIGNALED || reason == EXCESSIVE_RESOURCE_USAGE ->
-            "Телефон закрыл игру сам: так делают экономия заряда и очистка памяти. Если это повторится, разрешите Forum Launcher работать в фоне"
+            "Телефон закрыл игру сам: так делают экономия заряда и очистка памяти. Если это повторится, разрешите mcLauncher работать в фоне"
         else -> UNKNOWN
     }
 }

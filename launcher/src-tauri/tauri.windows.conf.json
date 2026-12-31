@@ -2,7 +2,7 @@
   "app": {
     "windows": [
       {
-        "title": "Forum Launcher",
+        "title": "mcLauncher",
         "width": 1080,
         "height": 740,
         "minWidth": 360,

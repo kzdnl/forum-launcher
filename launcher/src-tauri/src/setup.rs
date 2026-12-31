@@ -1,10 +1,11 @@
-//! What the program does on Windows without its window. A copy named «Forum-Launcher-Setup.exe»
-//! is the launcher itself: it puts the newest launcher of the forum, or itself when the forum does
+//! What the program does on Windows without its window. A copy named «mcLauncher-Setup.exe»
+//! is the launcher itself: it puts the newest launcher of the site, or itself when the site does
 //! not answer, into its permanent folder at once, with shortcuts and an entry in «Приложения», and
 //! opens it from there. The entry calls it back with `--uninstall`.
 
 use crate::{
     desktop::{self, win},
+    former,
     tongue::say,
     update,
     webview::{titled, wide},
@@ -31,11 +32,13 @@ use windows_sys::Win32::{
     UI::WindowsAndMessaging::{LoadIconW, SendMessageW, IDCANCEL, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_OKCANCEL, MB_YESNO},
 };
 
+/// The identifier is of the days of forum-minecraft.ru and stays: the player's data, the key of the
+/// sign-in and this entry stand under it.
 const ID: &str = "ru.forumminecraft.launcher";
-const NAME: &str = "Forum Launcher";
+const NAME: &str = desktop::NAME;
 const REMOVE: &str = "--uninstall";
 const ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ru.forumminecraft.launcher";
-const LINKS: &str = r"Software\Classes\forumcraft";
+const LINKS: [&str; 2] = [r"Software\Classes\mcdev", r"Software\Classes\forumcraft"];
 
 /// Whether this start was an errand that is done, so no window is to open.
 pub fn errand() -> bool {
@@ -49,7 +52,11 @@ pub fn errand() -> bool {
     if desktop::same(&exe, &target) {
         // The program is replaced in place by its updates: the entry follows it.
         list(&target, env!("CARGO_PKG_VERSION"));
+        former::settle(&home, &target);
         return false;
+    }
+    if former::leave(&exe, &home) {
+        return true;
     }
     if !is_setup(&exe) {
         return false;
@@ -96,9 +103,9 @@ fn is_setup(exe: &Path) -> bool {
     exe.file_stem().and_then(|n| n.to_str()).is_some_and(|n| n.to_lowercase().contains("setup"))
 }
 
-/// What the player has decided about the newest version, and what the forum has given.
+/// What the player has decided about the newest version, and what the site has given.
 enum Answer {
-    /// The program and its version; none when nothing is newer or the forum cannot be reached.
+    /// The program and its version; none when nothing is newer or the site cannot be reached.
     Newest(Option<(PathBuf, String)>),
     Stopped,
 }
@@ -113,7 +120,7 @@ struct Going {
     shown: (String, Option<u32>),
 }
 
-/// Fetches the newest launcher in front of the player. A forum that answers «nothing newer» at once
+/// Fetches the newest launcher in front of the player. A site that answers «nothing newer» at once
 /// is not worth a window.
 fn newest(http: reqwest::Client, aside: &Path, home: &Path, have: &str) -> Answer {
     let going = Arc::new(Mutex::new(Going { text: say("Проверяю, нет ли версии новее…"), ..Going::default() }));
@@ -148,7 +155,7 @@ fn newest(http: reqwest::Client, aside: &Path, home: &Path, have: &str) -> Answe
     };
     Answer::Newest(match done {
         Ok(Ok(fresh)) => fresh,
-        // The launcher opens in a moment and tells the forum of what was kept here.
+        // The launcher opens in a moment and tells the site of what was kept here.
         Ok(Err(why)) => {
             if let Some(note) = crate::faults::Note::stopped("setup", &why) {
                 crate::faults::tell_last(note, Duration::ZERO);
@@ -165,7 +172,7 @@ const SKIP: i32 = 101;
 /// none is answered then, and also where Windows has no such window.
 fn window(going: &Mutex<Going>) -> Option<i32> {
     type Shows = unsafe extern "system" fn(*const TASKDIALOGCONFIG, *mut i32, *mut i32, *mut i32) -> i32;
-    let texts = ["Forum Launcher", "Устанавливаю Forum Launcher", "Поставить без обновления", "Отмена"].map(|t| wide(&say(t)));
+    let texts = ["mcLauncher", "Устанавливаю mcLauncher", "Поставить без обновления", "Отмена"].map(|t| wide(&say(t)));
     let first = wide(&going.lock().unwrap_or_else(|e| e.into_inner()).text);
     let buttons = [TASKDIALOG_BUTTON { nButtonID: SKIP, pszButtonText: texts[2].as_ptr() }, TASKDIALOG_BUTTON { nButtonID: IDCANCEL, pszButtonText: texts[3].as_ptr() }];
     let mut pressed = 0;
@@ -241,10 +248,10 @@ pub fn list(target: &Path, version: &str) {
     for (name, text) in [
         ("DisplayName", NAME),
         ("DisplayVersion", version),
-        ("Publisher", "forum-minecraft.ru"),
+        ("Publisher", "mcDev"),
         ("DisplayIcon", &quoted),
         ("InstallLocation", &folder),
-        ("URLInfoAbout", "https://forum-minecraft.ru/launcher/"),
+        ("URLInfoAbout", "https://mcdev.su/launcher/"),
         ("UninstallString", &format!("{quoted} {REMOVE}")),
     ] {
         let data = wide(text);
@@ -281,7 +288,7 @@ fn open() -> bool {
 }
 
 fn uninstall() {
-    if !titled(NAME, "Удалить Forum Launcher с этого компьютера?", MB_YESNO | MB_ICONQUESTION) {
+    if !titled(NAME, "Удалить mcLauncher с этого компьютера?", MB_YESNO | MB_ICONQUESTION) {
         return;
     }
     while open() {
@@ -302,16 +309,22 @@ fn uninstall() {
     let mut left = Vec::new();
     for id in [&win::DESKTOP, &win::PROGRAMS] {
         if let Some(dir) = win::known(id) {
-            let _ = fs::remove_file(dir.join(format!("{NAME}.lnk")));
+            for name in [NAME, former::NAME] {
+                let _ = fs::remove_file(dir.join(format!("{name}.lnk")));
+            }
         }
     }
     if let Ok(home) = win::home() {
         // The links of the site open this program; those of another copy stay.
-        if word(&format!(r"{LINKS}\shell\open\command"), "").is_some_and(|c| c.to_lowercase().contains(&home.display().to_string().to_lowercase())) {
-            forget(LINKS);
+        for links in LINKS {
+            if word(&format!(r"{links}\shell\open\command"), "").is_some_and(|c| c.to_lowercase().contains(&home.display().to_string().to_lowercase())) {
+                forget(links);
+            }
         }
-        if let Err(e) = clear(&home, &std::env::temp_dir()) {
-            left.push(format!("{} ({e})", home.display()));
+        for (home, program) in [(former::home(&home), former::PROGRAM), (home, win::PROGRAM)] {
+            if let Err(e) = clear(&home, program, &std::env::temp_dir()) {
+                left.push(format!("{} ({e})", home.display()));
+            }
         }
     }
     if all {
@@ -325,9 +338,9 @@ fn uninstall() {
     }
     forget(ENTRY);
     if left.is_empty() {
-        titled(NAME, if all { "Forum Launcher удалён вместе со сборками и мирами." } else { "Forum Launcher удалён. Сборки и миры остались на месте." }, MB_OK | MB_ICONINFORMATION);
+        titled(NAME, if all { "mcLauncher удалён вместе со сборками и мирами." } else { "mcLauncher удалён. Сборки и миры остались на месте." }, MB_OK | MB_ICONINFORMATION);
     } else {
-        titled(NAME, &format!("Forum Launcher удалён, но часть файлов держит другая программа. Их можно удалить самостоятельно:\n\n{}", left.join("\n")), MB_OK | MB_ICONERROR);
+        titled(NAME, &format!("mcLauncher удалён, но часть файлов держит другая программа. Их можно удалить самостоятельно:\n\n{}", left.join("\n")), MB_OK | MB_ICONERROR);
     }
 }
 
@@ -339,17 +352,17 @@ fn forget(key: &str) {
 
 /// Removes what the launcher has put into its folder and the folder itself when nothing else is
 /// in it. Windows does not delete a program that runs, but lets it be moved away.
-fn clear(home: &Path, aside: &Path) -> io::Result<()> {
+pub fn clear(home: &Path, program: &str, aside: &Path) -> io::Result<()> {
     if !home.is_dir() {
         return Ok(());
     }
-    let program = home.join(win::PROGRAM);
+    let program = home.join(program);
     for file in [program.with_extension("exe.old"), program.with_extension("exe.part"), home.join("NOTICE"), home.join("LICENSE"), home.join(desktop::WEBVIEW_LOADER)] {
         let _ = fs::remove_file(file);
     }
     let _ = fs::remove_dir_all(home.join("licenses"));
     if program.is_file() && fs::remove_file(&program).is_err() {
-        fs::rename(&program, aside.join(format!("forum-launcher-{}.old", std::process::id())))?;
+        fs::rename(&program, aside.join(format!("mclauncher-{}.old", std::process::id())))?;
     }
     for _ in 0..8 {
         if fs::read_dir(home)?.next().is_some() || fs::remove_dir(home).is_ok() {
@@ -366,18 +379,18 @@ mod tests {
 
     #[test]
     fn only_the_installer_installs_itself() {
-        for (name, setup) in [("Forum-Launcher-Setup.exe", true), ("forum-launcher-setup (2).exe", true), ("Forum Launcher.exe", false), ("forum-launcher.exe", false)] {
+        for (name, setup) in [("mcLauncher-Setup.exe", true), ("mclauncher-setup (2).exe", true), ("Forum-Launcher-Setup.exe", true), ("mcLauncher.exe", false), ("forum-launcher.exe", false)] {
             assert_eq!(is_setup(&Path::new(r"C:\Users\Игрок\Downloads").join(name)), setup, "{name}");
         }
     }
 
-    /// Asks the server of FORUM_SETUP_QA (a port of this computer) in place of the forum, with the
+    /// Asks the server of MCDEV_SETUP_QA (a port of this computer) in place of the site, with the
     /// window; the manifest of the program has to stand beside the test for it.
     #[test]
     #[ignore = "opens a window"]
     fn the_installer_brings_the_newest_launcher() {
-        let port = std::env::var("FORUM_SETUP_QA").unwrap().parse().unwrap();
-        let http = crate::net::builder().danger_accept_invalid_certs(true).resolve("forum-minecraft.ru", ([127, 0, 0, 1], port).into()).build().unwrap();
+        let port = std::env::var("MCDEV_SETUP_QA").unwrap().parse().unwrap();
+        let http = crate::net::builder().danger_accept_invalid_certs(true).resolve("mcdev.su", ([127, 0, 0, 1], port).into()).build().unwrap();
         let (aside, dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let home = dir.path().join(NAME);
         let since = std::time::Instant::now();
@@ -399,16 +412,16 @@ mod tests {
         let (dir, aside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let home = dir.path().join(NAME);
         fs::create_dir_all(home.join("licenses")).unwrap();
-        for name in [win::PROGRAM, "NOTICE", "LICENSE", "licenses/three.txt", "forum-launcher.exe.old"] {
+        for name in [win::PROGRAM, "NOTICE", "LICENSE", "licenses/three.txt", "mcLauncher.exe.old"] {
             fs::write(home.join(name), "x").unwrap();
         }
-        clear(&home, aside.path()).unwrap();
+        clear(&home, win::PROGRAM, aside.path()).unwrap();
         assert!(!home.exists());
         fs::create_dir_all(&home).unwrap();
         fs::write(home.join(win::PROGRAM), "x").unwrap();
         fs::write(home.join("моё.txt"), "x").unwrap();
-        clear(&home, aside.path()).unwrap();
+        clear(&home, win::PROGRAM, aside.path()).unwrap();
         assert_eq!(fs::read_dir(&home).unwrap().count(), 1);
-        clear(&dir.path().join("none"), aside.path()).unwrap();
+        clear(&dir.path().join("none"), win::PROGRAM, aside.path()).unwrap();
     }
 }

@@ -1,8 +1,8 @@
 "use strict";
-// Friends in Forum Launcher: statuses, who plays what, getting into a friend's game,
-// chats with friends and the forum helper. Presence and invitations travel through
-// the forum hub that voice.js keeps open; lists and chats are launcher API calls.
-// The launcher also tells the forum what the player does in the game, read from the
+// Friends in mcLauncher: statuses, who plays what, getting into a friend's game,
+// chats with friends and the site helper. Presence and invitations travel through
+// the site hub that voice.js keeps open; lists and chats are launcher API calls.
+// The launcher also tells the site what the player does in the game, read from the
 // game's log, so friends see it in their dock and on the site.
 (() => {
   const emptyTop = () => ({ mode: "time", scope: "friends", period: "week", data: null, key: "", at: 0, xp: null, xpKey: "", xpAt: 0 });
@@ -22,7 +22,7 @@
     messages: [],
     chatTimer: 0,
     helper: [],
-    // The «Уведомления» channel: posts of the forum team.
+    // The «Уведомления» channel: posts of the site team.
     news: [],
     newsUnread: 0,
     newsLatest: "",
@@ -30,7 +30,7 @@
     asks: new Set(), // whose requests stand on the screen as cards
     // «way» is the server the game went to last, «went» the moment it did.
     game: { running: false, profile: null, last: null, timer: 0, way: null, went: 0 },
-    // Worlds through the forum: the port of the world the game opened to the network,
+    // Worlds through the site: the port of the world the game opened to the network,
     // that world once it is open for friends, and a friend's world this player is in.
     // «opens» tells that the game itself can open its world when it is asked.
     lan: 0,
@@ -92,7 +92,7 @@
     const a = fr.activity;
     if (a) {
       const what = a.kind === "server" ? `На сервере ${a.server || a.address || ""}`.trim() : a.kind === "guest" ? (!a.host && a.title) || a.label || "В мире друга" : a.label || "В игре";
-      // Where the forum does not name the host, the title is the world of a friend.
+      // Where the site does not name the host, the title is the world of a friend.
       const extra = ((a.kind !== "guest" || a.host) && a.title) || [a.game, LOADERS[String(a.loader || "").toLowerCase()]].filter(Boolean).join(" ");
       return extra ? `${what} · ${extra}` : what;
     }
@@ -109,9 +109,9 @@
   const mine = () => f.game.running && f.game.last && (f.game.last.kind === "server" || f.game.last.kind === "host");
   // The player is in this friend's world now.
   const inside = (fr) => f.game.running && f.game.last?.kind === "guest" && !!f.guest && f.guest.host.toLowerCase() === fr.name.toLowerCase();
-  // Whose world a friend is in, by what the forum or the friend's launcher says.
+  // Whose world a friend is in, by what the site or the friend's launcher says.
   const hostOf = (fr) => (fr.activity?.kind === "guest" ? fr.activity.host || String(fr.activity.title || "").replace(/^(?:Мир|World of|The world of) /, "") : "");
-  // Who is in the player's own world: those who came through the forum, and friends who came straight over
+  // Who is in the player's own world: those who came through the site, and friends who came straight over
   // the home network.
   function guests() {
     const came = f.world?.guests || [];
@@ -140,7 +140,7 @@
       const who = here.length ? `<small>В мире: ${here.map(e).join(", ")}</small>` : `<small>${f.me.join === "none" ? "Друзья попросятся, и вы решите, кого пустить" : "Друзья увидят мир в доке и зайдут одной кнопкой"}</small>`;
       return `<div class="world-card is-open">${icon("globe")}<div><strong>Ваш мир открыт для друзей</strong>${who}</div><div class="friend-acts"><button class="btn small" data-social="world-copy" title="Скопировать ссылку на мир">${icon("link")}Ссылка</button><button class="btn small ghost" data-social="world-close">Закрыть</button></div></div>`;
     }
-    if (f.lan) return `<div class="world-card">${icon("globe")}<div><strong>Мир открыт для сети</strong><small>Позовите друзей через форум — порты открывать не нужно</small></div><div class="friend-acts"><button class="btn small primary" data-social="world-open">${icon("users")}Позвать друзей</button></div></div>`;
+    if (f.lan) return `<div class="world-card">${icon("globe")}<div><strong>Мир открыт для сети</strong><small>Позовите друзей через mcDev — порты открывать не нужно</small></div><div class="friend-acts"><button class="btn small primary" data-social="world-open">${icon("users")}Позвать друзей</button></div></div>`;
     if (alone())
       return `<div class="world-card">${icon("lock")}<div><strong>Ваш мир закрыт для друзей</strong><small>${f.opens ? "Откройте его, и друзья зайдут из любой сети" : "В игре: Esc → «Открыть для сети», и друзья смогут зайти"}</small></div>${f.opens ? `<div class="friend-acts"><button class="btn small primary" data-social="world-open">${icon("users")}Открыть</button></div>` : ""}</div>`;
     return "";
@@ -175,12 +175,12 @@
         const what = (far ? icon("bluetooth", "По Bluetooth") : "") + (here ? "Вы играете вместе" : w ? `Мир открыт${w.title ? ` · ${e(w.title)}` : ""}${w.game ? ` · ${e(w.game)}` : ""}` : x.status === "dnd" ? "Не беспокоить" : x.play ? "В игре" : "В лаунчере");
         let act = "";
         if (here) act = "";
-        else if (w) act = `<button class="btn small primary" data-social="near-join" data-i="${i}" title="${far ? "Зайти через форум" : "Зайти напрямую по сети"}">${icon("play")}Зайти</button>`;
+        else if (w) act = `<button class="btn small primary" data-social="near-join" data-i="${i}" title="${far ? "Зайти через mcDev" : "Зайти напрямую по сети"}">${icon("play")}Зайти</button>`;
         else if (!friend && x.name !== s.user) act = `<button class="btn small" data-social="near-add" data-i="${i}" title="Отправить заявку в друзья">${icon("user-plus")}Дружить</button>`;
         return `<div class="member friend-row near-row">${face({ id: friend?.id || 0, online: true, activity: w ? {} : null, status: x.status })}<div><strong>${e(x.name)}${friend ? ' <em class="near-tag">друг</em>' : ""}</strong><small>${what}${x.nick && x.nick !== x.name ? ` · ник ${e(x.nick)}` : ""}</small></div><div class="friend-acts">${act}</div></div>`;
       })
       .join("");
-    return `<h3 class="social-h">Игроки рядом<span>${n.list.length || ""}</span></h3>${radio}${rows ? `<div class="member-list">${rows}</div>` : `<p class="voice-note near-wait"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Ищем игроков в вашей сети${n.radio === "on" || n.radio === "mute" ? " и рядом по Bluetooth" : ""}. Попросите друга тоже нажать «Найти игроков рядом».</p>${Date.now() - n.since > 20000 ? `<p class="voice-note">Никого не слышно? ${phone ? "" : "Если Windows спрашивала про доступ к сети, разрешите Forum Launcher в частных сетях. "}В гостевом Wi-Fi устройства часто не видят друг друга — тогда откройте мир через форум.</p>` : ""}`}<button class="btn small ghost near-stop" data-social="nearby-off">Перестать искать</button>`;
+    return `<h3 class="social-h">Игроки рядом<span>${n.list.length || ""}</span></h3>${radio}${rows ? `<div class="member-list">${rows}</div>` : `<p class="voice-note near-wait"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Ищем игроков в вашей сети${n.radio === "on" || n.radio === "mute" ? " и рядом по Bluetooth" : ""}. Попросите друга тоже нажать «Найти игроков рядом».</p>${Date.now() - n.since > 20000 ? `<p class="voice-note">Никого не слышно? ${phone ? "" : "Если Windows спрашивала про доступ к сети, разрешите mcLauncher в частных сетях. "}В гостевом Wi-Fi устройства часто не видят друг друга — тогда откройте мир через mcDev.</p>` : ""}`}<button class="btn small ghost near-stop" data-social="nearby-off">Перестать искать</button>`;
   }
   // What this launcher tells the network: nothing while invisible or signed out.
   function nearbySay() {
@@ -243,21 +243,21 @@
     const w = x?.world;
     if (!w) return;
     const act = { game: w.game, loader: w.loader, resource: Number(w.resource) || 0, title: w.title };
-    // Bluetooth only finds the player: the world is reached through the forum.
+    // Bluetooth only finds the player: the world is reached through the site.
     if (x.via === "bluetooth") {
       if (w.room) return enterWorld(w.room, act, x.name);
       throw Error(`По Bluetooth в мир не зайти: подключитесь с ${x.name} к одному Wi-Fi или включите точку доступа на одном из телефонов`);
     }
     // A firewall on the friend's computer turns a direct join away: then the world is
-    // reached through the forum, when the friend opened it there.
+    // reached through the site, when the friend opened it there.
     if (!(await invoke("nearby_probe", { address: x.address, port: Number(w.port) }))) {
       if (w.room) {
-        toast(`Напрямую к ${x.name} по сети не зайти — заходим через форум`);
+        toast(`Напрямую к ${x.name} по сети не зайти — заходим через mcDev`);
         return enterWorld(w.room, act, x.name);
       }
-      throw Error(`Напрямую к ${x.name} по сети не зайти. Пусть ${x.name} нажмёт «Позвать» у своего мира — тогда зайдёте через форум. Если мир открыт на компьютере, поможет и разрешить Java в брандмауэре Windows`);
+      throw Error(`Напрямую к ${x.name} по сети не зайти. Пусть ${x.name} нажмёт «Позвать» у своего мира — тогда зайдёте через mcDev. Если мир открыт на компьютере, поможет и разрешить Java в брандмауэре Windows`);
     }
-    // The mods of a world are known to the forum alone, when the world is open there too.
+    // The mods of a world are known to the site alone, when the world is open there too.
     const told = w.room && linked() ? await api("POST", "/api/launcher/relay/join", { room: w.room, host: x.name, peek: "1" }).catch(() => ({})) : {};
     const at = { ...told, ...act };
     // It is a friend's world here too: for the friends of the player, and in the game itself.
@@ -327,10 +327,10 @@
     t.xpAt = Date.now();
     if (f.open && f.tab === "top") render(true);
   }
-  // A player's card: level, experience and the achievements, from the forum.
+  // A player's card: level, experience and the achievements, from the site.
   function cardBody() {
     const c = f.card;
-    const head = `<div class="chat-head"><button class="icon-btn" data-social="card-back" aria-label="Назад">${icon("back")}</button><strong>${e(c.name || "Игрок")}</strong><button class="icon-btn" data-social="site" data-path="/members/${Number(c.id)}/" aria-label="Профиль на форуме" title="Профиль на форуме">${icon("external")}</button></div>`;
+    const head = `<div class="chat-head"><button class="icon-btn" data-social="card-back" aria-label="Назад">${icon("back")}</button><strong>${e(c.name || "Игрок")}</strong><button class="icon-btn" data-social="site" data-path="/members/${Number(c.id)}/" aria-label="Профиль на mcDev" title="Профиль на mcDev">${icon("external")}</button></div>`;
     if (c.error) return `${head}<div class="empty">${art("compass")}<p>${e(c.error)}</p></div>${partBody(c)}`;
     const d = c.data;
     if (!d) return `${head}<p class="voice-note near-wait"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Загружаем достижения…</p>`;
@@ -420,13 +420,13 @@
         <div class="status-seg" role="group" aria-label="Ваш статус">${seg}</div>
         ${worldBody()}
         ${empty ? calls : ""}
-        <div class="social-ways"><button class="btn small" data-social="invite-link" title="Скопировать ссылку-приглашение в друзья">${icon("link")}Пригласить</button><button class="btn small" data-social="add-open" title="Отправить заявку по имени на форуме или нику в игре">${icon("user-plus")}По нику</button><button class="btn small" data-social="world-link-open" title="Войти в мир друга по ссылке или коду">${icon("log-in")}Войти в мир по ссылке</button>${f.me.quiet && !f.earn && f.me.earn?.friend ? `<button class="btn small" data-social="earn-open" title="Сколько приносит друг и ваша ссылка">${icon("gift")}Заработать</button>` : ""}</div>
-        <form class="actions social-add" id="social-add" hidden><input name="name" required maxlength="50" autocomplete="off" spellcheck="false" placeholder="Имя на форуме или ник в игре" aria-label="Имя друга на форуме или его ник в игре"><button class="btn small primary">Добавить</button></form>
+        <div class="social-ways"><button class="btn small" data-social="invite-link" title="Скопировать ссылку-приглашение в друзья">${icon("link")}Пригласить</button><button class="btn small" data-social="add-open" title="Отправить заявку по имени на mcDev или нику в игре">${icon("user-plus")}По нику</button><button class="btn small" data-social="world-link-open" title="Войти в мир друга по ссылке или коду">${icon("log-in")}Войти в мир по ссылке</button>${f.me.quiet && !f.earn && f.me.earn?.friend ? `<button class="btn small" data-social="earn-open" title="Сколько приносит друг и ваша ссылка">${icon("gift")}Заработать</button>` : ""}</div>
+        <form class="actions social-add" id="social-add" hidden><input name="name" required maxlength="50" autocomplete="off" spellcheck="false" placeholder="Имя на mcDev или ник в игре" aria-label="Имя друга на mcDev или его ник в игре"><button class="btn small primary">Добавить</button></form>
         <form class="actions social-add" id="world-link" hidden><input name="link" required maxlength="300" autocomplete="off" spellcheck="false" placeholder="Ссылка на мир или код, например K7Q2MX" aria-label="Ссылка на мир друга или его код"><button class="btn small primary">Войти</button></form>
         <details class="social-prefs"><summary>${icon("gamepad")}Совместная игра</summary>
           <label>Кто может зайти в мою игру<select id="social-join">${JOINS.map(([id, label]) => `<option value="${id}"${f.me.join === id ? " selected" : ""}>${label}</option>`).join("")}</select></label>
           <label class="check"><input type="checkbox" id="social-activity"${f.me.activity ? " checked" : ""}> Показывать друзьям, во что я играю</label>
-          <p class="voice-note">Друзья заходят в ваш мир из любой сети, открывать порты не нужно. Откройте мир кнопкой в этой панели, в меню Forum Client или в самой игре: Esc → «Открыть для сети». Если выбрано «Никто», друзья попросят приглашение, и вы решите сами.</p>
+          <p class="voice-note">Друзья заходят в ваш мир из любой сети, открывать порты не нужно. Откройте мир кнопкой в этой панели, в меню mcDev Client или в самой игре: Esc → «Открыть для сети». Если выбрано «Никто», друзья попросят приглашение, и вы решите сами.</p>
         </details>
       </section>
       ${requests}${group("В игре", playing)}${group("В сети", online)}${nearbyBody()}${offline.length ? `<details class="social-off"><summary class="social-h">Не в сети<span>${offline.length}</span></summary><div class="member-list">${offline.map(friendRow).join("")}</div></details>` : ""}
@@ -437,12 +437,11 @@
     return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
   };
   // Deals of the member market speak in their own notes: the deal itself, the buyer's
-  // confirmation or complaint and the forum staff who stepped in.
-  const notes = { sale: ["package-check", "Сделка · гарантия форума"], staff: ["shield", "Администрация форума"], "sale-dispute": ["flag", ""], "sale-received": ["check", ""] };
+  // confirmation or complaint and the site staff who stepped in.
+  const notes = { sale: ["package-check", "Сделка · гарантия mcDev"], staff: ["shield", "Администрация mcDev"], "sale-dispute": ["flag", ""], "sale-received": ["check", ""] };
   // Voices, stickers and reactions of a chat: talk.js, the same file as on the site. It is made
   // when the first chat opens. This window has no session of the site, so sounds and pictures
   // of a chat come through the launcher's own requests.
-  const FORUM = "https://forum-minecraft.ru";
   const attached = new Map();
   function chatFile(id) {
     let asked = attached.get(id);
@@ -471,7 +470,7 @@
         return api("POST", `/api/launcher/chat/act/${action}`, data);
       },
       list: (query) => api("GET", `/api/launcher/chat/stickers?${query}`),
-      picture: (path) => (/^\//.test(path) ? FORUM + path.replace(/^\/img\//, "/static/") : path),
+      picture: (path) => (/^\//.test(path) ? SITE + path.replace(/^\/img\//, "/static/") : path),
       sound: chatFile,
       say(text, bad) {
         const line = document.querySelector("#chat-send .form-status");
@@ -529,9 +528,9 @@
   }
   function newsBody() {
     const posts = f.news
-      .map((p) => `<article class="news-card${p.unread ? " is-new" : ""}"><header>${icon("megaphone")}<span>Команда форума</span><time>${e(new Date(p.created_at).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</time></header><strong>${e(p.title)}</strong><p>${e(p.body)}</p>${p.path ? `<button class="link-chip" data-social="site" data-path="${e(p.path)}">Открыть${icon("external")}</button>` : ""}</article>`)
+      .map((p) => `<article class="news-card${p.unread ? " is-new" : ""}"><header>${icon("megaphone")}<span>Команда mcDev</span><time>${e(new Date(p.created_at).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</time></header><strong>${e(p.title)}</strong><p>${e(p.body)}</p>${p.path ? `<button class="link-chip" data-social="site" data-path="${e(p.path)}">Открыть${icon("external")}</button>` : ""}</article>`)
       .join("");
-    return `<div class="chat-head"><button class="icon-btn" data-social="chat-back" aria-label="К списку чатов">${icon("back")}</button><strong>Уведомления</strong><button class="icon-btn" data-social="site" data-path="/account/#notifications" aria-label="Настроить уведомления на форуме" title="Настроить">${icon("settings")}</button></div><div class="chat-log" id="chat-log" aria-live="polite">${posts || `<div class="empty">${art("chest")}<p>Здесь будут новости форума: обновления лаунчера, события и подарки.</p></div>`}</div>`;
+    return `<div class="chat-head"><button class="icon-btn" data-social="chat-back" aria-label="К списку чатов">${icon("back")}</button><strong>Уведомления</strong><button class="icon-btn" data-social="site" data-path="/account/#notifications" aria-label="Настроить уведомления на mcDev" title="Настроить">${icon("settings")}</button></div><div class="chat-log" id="chat-log" aria-live="polite">${posts || `<div class="empty">${art("chest")}<p>Здесь будут новости mcDev: обновления лаунчера, события и подарки.</p></div>`}</div>`;
   }
   const clubLog = () =>
     f.club.messages.map((m) => `<div class="bubble is-club${m.own ? " own" : ""}"><p>${e(m.body)}</p><small>${m.own ? "Вы" : e(m.username)}${authorSign(m.author)}${m.tier ? ` · ${tierName(m.tier)}` : ""} · ${e(clock(m.created_at))}</small></div>`).join("") ||
@@ -596,16 +595,16 @@
       .filter((c) => c !== support)
       .map((c) => `<button class="member chat-item${c.unread ? " is-unread" : ""}" data-social="chat-open" data-id="${c.id}" data-name="${e(c.name)}">${face({ id: c.user_id, online: c.online })}<div><strong>${e(c.name)}${authorSign(c.author)}</strong><small>${c.last ? (c.last_own ? "Вы: " : "") + e(c.last) : "Сообщений пока нет"}</small></div>${c.unread ? `<span class="chip-badge">${c.unread > 99 ? "99+" : c.unread}</span>` : ""}</button>`)
       .join("");
-    const channel = `<button class="member chat-item is-channel${f.newsUnread ? " is-unread" : ""}" data-social="news-open"><span class="face">${icon("megaphone")}</span><div><strong>Уведомления</strong><small>${e(f.newsLatest || "Новости форума, события и подарки")}</small></div>${f.newsUnread ? `<span class="chip-badge is-news">${f.newsUnread > 99 ? "99+" : f.newsUnread}</span>` : ""}</button>`;
+    const channel = `<button class="member chat-item is-channel${f.newsUnread ? " is-unread" : ""}" data-social="news-open"><span class="face">${icon("megaphone")}</span><div><strong>Уведомления</strong><small>${e(f.newsLatest || "Новости mcDev, события и подарки")}</small></div>${f.newsUnread ? `<span class="chip-badge is-news">${f.newsUnread > 99 ? "99+" : f.newsUnread}</span>` : ""}</button>`;
     const club = `<button class="member chat-item is-channel is-club${f.club.unread ? " is-unread" : ""}" data-social="club-open"><span class="face">${icon("crown")}</span><div><strong>Клуб Премиума</strong><small>${f.club.member ? e(f.club.latest || "Закрытый чат участников Премиума и Элиты") : "Закрытый чат для Премиума и Элиты"}</small></div>${f.club.unread ? `<span class="chip-badge is-club">${f.club.unread > 99 ? "99+" : f.club.unread}</span>` : f.club.member ? "" : `<span class="club-lock-mini" aria-label="Закрыт">${icon("lock")}</span>`}</button>`;
     const help = `<button class="member chat-item is-support${support?.unread ? " is-unread" : ""}" data-social="support"><span class="face">${icon("headset")}</span><div><strong>Поддержка</strong><small>${support?.last ? (support.last_own ? "Вы: " : "") + e(support.last) : "Вопросы и ошибки сборок"}</small></div>${support?.unread ? `<span class="chip-badge">${support.unread > 99 ? "99+" : support.unread}</span>` : ""}</button>`;
-    return `${channel}${help}${club}<button class="member chat-item is-helper" data-social="tab" data-tab="helper"><span class="face">${icon("sparkles")}</span><div><strong>Помощник форума</strong><small>Подскажет, где что найти</small></div></button><div class="member-list">${items || '<p class="voice-note">Переписок пока нет. Напишите другу из списка друзей.</p>'}</div>`;
+    return `${channel}${help}${club}<button class="member chat-item is-helper" data-social="tab" data-tab="helper"><span class="face">${icon("sparkles")}</span><div><strong>Помощник mcDev</strong><small>Подскажет, где что найти</small></div></button><div class="member-list">${items || '<p class="voice-note">Переписок пока нет. Напишите другу из списка друзей.</p>'}</div>`;
   }
   function helperBody() {
     const log = f.helper
       .map((m) => `<div class="bubble${m.own ? " own" : ""}"><p>${e(m.text)}</p>${(m.links || []).map((l) => `<button class="link-chip" data-social="site" data-path="${e(l.path)}">${e(l.title)}${icon("external")}</button>`).join("")}</div>`)
       .join("");
-    return `<div class="chat-log" id="chat-log" aria-live="polite">${log}</div><div class="helper-chips">${(f.helperChips || []).map((q) => `<button class="link-chip" data-social="ask-helper" data-q="${e(q)}">${e(q)}</button>`).join("")}</div><form class="chat-send" id="helper-send"><textarea name="q" rows="2" maxlength="300" required placeholder="Спросите о форуме или лаунчере" aria-label="Вопрос помощнику"></textarea><button class="btn primary" aria-label="Спросить">${icon("arrow-right")}</button></form>`;
+    return `<div class="chat-log" id="chat-log" aria-live="polite">${log}</div><div class="helper-chips">${(f.helperChips || []).map((q) => `<button class="link-chip" data-social="ask-helper" data-q="${e(q)}">${e(q)}</button>`).join("")}</div><form class="chat-send" id="helper-send"><textarea name="q" rows="2" maxlength="300" required placeholder="Спросите о mcDev или лаунчере" aria-label="Вопрос помощнику"></textarea><button class="btn primary" aria-label="Спросить">${icon("arrow-right")}</button></form>`;
   }
   // A field the player is typing in keeps its focus: the panel redraws after it.
   const typing = () => {
@@ -639,7 +638,7 @@
       .map(([id, label, n]) => `<button role="tab" aria-selected="${f.tab === id}" data-social="tab" data-tab="${id}">${label}${n ? `<span class="chip-badge">${n > 99 ? "99+" : n}</span>` : ""}</button>`)
       .join("");
     const body = !linked()
-      ? `<div class="stack"><div class="empty">${art("headset")}<p>Друзья, чаты и совместная игра доступны после привязки аккаунта форума.</p></div><button class="btn primary wide" data-social="account">${icon("link")}Привязать аккаунт</button><button class="btn wide" data-action="support">${icon("headset")}Написать в поддержку</button></div>`
+      ? `<div class="stack"><div class="empty">${art("headset")}<p>Друзья, чаты и совместная игра доступны после привязки аккаунта mcDev.</p></div><button class="btn primary wide" data-social="account">${icon("link")}Привязать аккаунт</button><button class="btn wide" data-action="support">${icon("headset")}Написать в поддержку</button></div>`
       : f.card
         ? cardBody()
         : f.tab === "chats"
@@ -689,7 +688,7 @@
     const own = f.world
       ? `<div class="dock-friend is-world">${icon("globe")}<span class="dock-friend-text"><strong>Ваш мир открыт</strong><small>${here.length ? `Гости: ${here.map(e).join(", ")}` : "Ждём друзей"}</small></span><button class="btn small" data-social="world-copy">${icon("link")}Ссылка</button></div>`
       : f.lan
-        ? `<div class="dock-friend is-world">${icon("globe")}<span class="dock-friend-text"><strong>Мир открыт для сети</strong><small>Друзья зайдут через форум</small></span><button class="btn small primary" data-social="world-open">${icon("users")}Позвать</button></div>`
+        ? `<div class="dock-friend is-world">${icon("globe")}<span class="dock-friend-text"><strong>Мир открыт для сети</strong><small>Друзья зайдут через mcDev</small></span><button class="btn small primary" data-social="world-open">${icon("users")}Позвать</button></div>`
         : "";
     box.hidden = !playing.length && !own;
     if (box.hidden) return;
@@ -760,7 +759,7 @@
   }
 
   /* ——— Getting into a friend's game ——— */
-  // The way to a friend: what the forum shows now comes before an invitation of a while ago,
+  // The way to a friend: what the site shows now comes before an invitation of a while ago,
   // for the world may have opened anew since.
   function wayTo(id) {
     const fr = byId(id);
@@ -769,7 +768,7 @@
     const fresh = invite && Date.now() - invite.at < 15 * 60000;
     return fresh && (invite.activity?.kind === "server" || invite.activity?.room) ? invite.activity : null;
   }
-  // The game that is open goes to a friend by itself when Forum Client is in it.
+  // The game that is open goes to a friend by itself when mcDev Client is in it.
   async function goThere(act, name, link = "") {
     const again = act.again || (() => (link ? enterWorld(link, {}, name) : joinGame(act, name)));
     if (!window.voice?.playing?.()) {
@@ -835,23 +834,23 @@
   }
   // Who is no friend of the host is let in by the secret of the link alone, so the way back needs
   // it as well: after a fall, from the game and in a new window of the launcher. It stays on this
-  // computer; the forum, the friends and the game hear only the code of the room.
+  // computer; the site, the friends and the game hear only the code of the room.
   const whole = (link) => (/[a-z0-9]{6}-[a-f0-9]{16}/i.test(link) ? link : "");
   const keepWay = (host, link) => whole(link) && store("world-way", { host, link });
   function wayIn(link, host) {
     const kept = saved("world-way");
     return whole(link) || (host && kept?.host?.toLowerCase() === host.toLowerCase() ? kept.link : link);
   }
-  // A friend's world through the forum: the launcher gets the version or modpack of
+  // A friend's world through the site: the launcher gets the version or modpack of
   // the world ready, listens on a local port and starts the game straight into it.
   async function enterWorld(link, known = {}, name = "", fresh = false) {
     link = String(link || "").trim();
     if (!link) throw Error("Вставьте ссылку на мир или его код");
-    if (!linked()) throw Error("Подключите аккаунт форума, чтобы заходить в миры друзей");
+    if (!linked()) throw Error("Подключите аккаунт mcDev, чтобы заходить в миры друзей");
     if (f.game.running) return goThere({ kind: "host" }, name, link);
     free();
     link = wayIn(link, name);
-    // By the friend's name the forum finds the world they have open now, whatever its code was.
+    // By the friend's name the site finds the world they have open now, whatever its code was.
     const w = await invoke("world_join", { link, host: name }).catch((err) => knock(err, byName(name)));
     const host = w.host || name || "друга";
     keepWay(host, link);
@@ -986,7 +985,7 @@
     f.offered = f.lan;
     card(
       "world-offer",
-      `<div class="actions">${art("chest")}<div><span class="eyebrow">Мир открыт для сети</span><strong class="caller">Позвать друзей через форум?</strong><small class="faint">Порты и Хамачи не нужны: друзья зайдут из своей доки или по ссылке</small></div></div><div class="actions"><button class="btn primary" data-social="world-open">${icon("users")}Позвать друзей</button><button class="btn" data-social="card-close" data-card="world-offer">Не сейчас</button></div>`,
+      `<div class="actions">${art("chest")}<div><span class="eyebrow">Мир открыт для сети</span><strong class="caller">Позвать друзей через mcDev?</strong><small class="faint">Порты и Хамачи не нужны: друзья зайдут из своей доки или по ссылке</small></div></div><div class="actions"><button class="btn primary" data-social="world-open">${icon("users")}Позвать друзей</button><button class="btn" data-social="card-close" data-card="world-offer">Не сейчас</button></div>`,
     );
   }
   async function openWorld(quiet) {
@@ -1049,7 +1048,7 @@
     const { host: name, room, link = room, near, known } = f.guest;
     return { id: 0, title: `Мир ${name}`, edition: "java", once: true, visit: { name, link: link || "", near, known } };
   }
-  // The line to the forum broke, or the forum was updated: the world opens again by itself and
+  // The line to the site broke, or the site was updated: the world opens again by itself and
   // keeps its link. Two launchers of one player would take it from each other for ever, so
   // this is not done again and again.
   async function reopenWorld() {
@@ -1061,7 +1060,7 @@
       try {
         return await openWorld(true);
       } catch {
-        if (i === 2) toast("Пропала связь с форумом. Мир откроется для друзей сам, как только она вернётся", true);
+        if (i === 2) toast("Пропала связь с mcDev. Мир откроется для друзей сам, как только она вернётся", true);
         await pause(Math.min(20000, 1000 * 2 ** i));
       }
     }
@@ -1101,7 +1100,7 @@
       const fr = byName(name);
       const known = (fr && wayTo(fr.id)) || {};
       link = wayIn(link, name);
-      // The forum says which world the friend has open at this very moment. The world the
+      // The site says which world the friend has open at this very moment. The world the
       // player is in now is left only once the way into the other one is sure.
       const at = await api("POST", "/api/launcher/relay/join", { room: link || known.room || "", host: name, peek: "1" }).catch((err) => knock(err, fr));
       const why = unfit(at) || (await unlike(at, name));
@@ -1124,7 +1123,7 @@
     // It is told once: the next report is only about the room.
     setTimeout(() => (f.visit = null), 3000);
   }
-  // Events of the forum relay: a guest came in or left, the world closed, a way in was refused.
+  // Events of the site relay: a guest came in or left, the world closed, a way in was refused.
   function onWorld(m) {
     if (!m?.t) return;
     if (m.t === "guest" && f.world && f.world.room === m.room) {
@@ -1164,7 +1163,7 @@
     await joinGame(act, fr?.name || f.invites.get(Number(id))?.from?.name || "Друг");
   }
   function hub(m) {
-    if (!window.voice?.connected?.()) throw Error("Нет связи с форумом. Проверьте интернет и попробуйте ещё раз.");
+    if (!window.voice?.connected?.()) throw Error("Нет связи с mcDev. Проверьте интернет и попробуйте ещё раз.");
     window.voice.send(m);
   }
   function ask(id) {
@@ -1470,7 +1469,7 @@
           const r = await api("GET", "/api/launcher/social");
           f.me.invite = r.invite;
         }
-        await navigator.clipboard.writeText(`Добавляйся ко мне в друзья на forum-minecraft.ru: ${f.me.invite}`);
+        await navigator.clipboard.writeText(`Добавляйся ко мне в друзья на mcDev: ${f.me.invite}`);
         return toast("Ссылка-приглашение скопирована: отправьте её другу");
       }
       case "add-open": {
@@ -1579,7 +1578,7 @@
       case "deny":
         hub({ t: "answer-join", to: b.dataset.name, ok: b.dataset.social === "let-in" });
         card(b.dataset.card, "");
-        // Into a closed world the invitation goes once it is open; the forum says so itself.
+        // Into a closed world the invitation goes once it is open; the site says so itself.
         if (b.dataset.social === "let-in" && mine()) toast(`${b.dataset.name} получил приглашение в вашу игру`);
         if (b.dataset.social === "let-in" && f.lan && !f.world) return openWorld(true);
         return;
@@ -1630,7 +1629,7 @@
     const row = f.chats.find((c) => c.id === id);
     f.chat = { id, name, support: !!row?.support, closed: Number(row?.closed) || 0, since: 0 };
     f.messages = [];
-    // The forum marks the conversation read as soon as it is opened.
+    // The site marks the conversation read as soon as it is opened.
     if (row?.unread) {
       f.unread = Math.max(0, f.unread - row.unread);
       row.unread = 0;

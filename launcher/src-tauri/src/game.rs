@@ -66,7 +66,7 @@ impl Server {
     }
 }
 // Looks the server up right before the game starts on it; `join=1` lets the
-// forum count the join in the server's statistics, and `from` tells it what brought the
+// site count the join in the server's statistics, and `from` tells it what brought the
 // player: the list of servers, where a bought place acts, or a page of the site.
 pub async fn server(client: &reqwest::Client, id: u64, from: &str) -> Result<Server> {
     #[derive(Deserialize)]
@@ -88,8 +88,8 @@ pub async fn server(client: &reqwest::Client, id: u64, from: &str) -> Result<Ser
         .ok_or("Сервер снят с публикации".into())
 }
 
-/// What the forum gave the game to prove who joins a world: a token for this nick and
-/// the forum's session service (internal/app/yggdrasil.go).
+/// What the site gave the game to prove who joins a world: a token for this nick and
+/// the site's session service (internal/app/yggdrasil.go).
 #[derive(Deserialize, Clone)]
 pub struct GameAuth {
     pub token: String,
@@ -127,7 +127,7 @@ fn auth_hosts(jvm: &[String]) -> Option<AuthHosts> {
     hosts.then_some(AuthHosts::Hosts)
 }
 
-/// The properties that send the game's questions about joining a world to the forum:
+/// The properties that send the game's questions about joining a world to the site:
 /// friends with offline accounts get into each other's worlds opened to the network.
 /// Everything else (skins, licensed players) stays with Mojang.
 fn session_properties(hosts: AuthHosts, auth: &GameAuth) -> Vec<String> {
@@ -163,7 +163,7 @@ fn patient(jvm: &mut Vec<String>) {
 /// keeps the game up to 1.20.4 from hanging at «Connecting to the server…» and a quick join up to
 /// 1.19.4 from coming before the game has loaded.
 #[cfg(desktop)]
-const HELPER: &[u8] = include_bytes!("../resources/forum-patience.jar");
+const HELPER: &[u8] = include_bytes!("../resources/mcdev-patience.jar");
 
 /// What brings the helper into the game. An open game holds its file, so every edition of it
 /// lies under a name of its own.
@@ -174,7 +174,7 @@ fn helper(root: &Path, java: &Path) -> Option<String> {
         return None;
     }
     let sum = hex::encode(Sha256::digest(HELPER));
-    let jar = root.join("runtime").join(format!("forum-patience-{}.jar", &sum[..8]));
+    let jar = root.join("runtime").join(format!("mcdev-patience-{}.jar", &sum[..8]));
     if fs::read(&jar).ok().as_deref() != Some(HELPER) {
         fs::write(&jar, HELPER).ok()?;
     }
@@ -197,7 +197,7 @@ fn takes_helpers(java: &Path) -> bool {
     lib.join(name).is_file() || lib.join("amd64").join(name).is_file()
 }
 
-/// Gives the game the forum's token instead of the placeholder of an offline account.
+/// Gives the game the site's token instead of the placeholder of an offline account.
 fn set_access_token(args: &mut [String], token: &str) -> bool {
     match args.iter().position(|a| a == "--accessToken") {
         Some(i) if i + 1 < args.len() => {
@@ -227,11 +227,11 @@ pub struct Start<'a> {
     pub token: Option<&'a str>,
     /// Beside another game with less memory than the pack wants: the player has been asked.
     pub tight: bool,
-    /// The record of this start for the forum.
+    /// The record of this start for the site.
     pub going: &'a crate::deeds::Going,
 }
 
-/// Tells Forum Client whose world the game is opened in (Live.java): the forum may say it later than the
+/// Tells mcDev Client whose world the game is opened in (Live.java): the site may say it later than the
 /// player comes in, and in a home network without the internet never. The name may have any letters, and
 /// Java reads its words in the code page of the system.
 fn world_of(address: &str, friend: &str) -> String {
@@ -353,13 +353,14 @@ pub fn launch(
             crate::install::phone_helped(&dir, helper);
         }
     }
-    let auth = auth.filter(|a| a.session.starts_with(net::SITE) && a.discovery.starts_with(net::SITE));
+    let ours = |address: &str| Some(net::todays(address)).filter(|now| now.strip_prefix(net::SITE).is_some_and(|rest| rest.starts_with('/')));
+    let auth = auth.and_then(|a| Some(GameAuth { session: ours(&a.session)?, discovery: ours(&a.discovery)?, ..a }));
     // One more window of a game that is open: its files are in use, so they are taken as they are.
     let shared = state.games.start_of(&p.id);
     // The account, the statuses and the friends stay with the game that was there first.
     let beside = state.games.first_is_open();
     // The game as it was prepared, and the same with what belongs to this start alone: the
-    // forum's word for the player and the server to join.
+    // site's word for the player and the server to join.
     let start = |busy: &crate::background::Busy, check: bool| -> Result<(Arc<Prepared>, Prepared), Stop> {
         // Read anew: a repair may have changed the loader.
         let p = &profiles::read(root, profile_id)?;
@@ -389,7 +390,7 @@ pub fn launch(
         }
         if beside {
             start.jvm.push("-Dforum.beside=true".to_owned());
-            // Both would write into the same files of Forum Client: this window has its own.
+            // Both would write into the same files of mcDev Client: this window has its own.
             if shared.is_some() {
                 start.jvm.push(format!("-Dforum.window={nick}"));
             }
@@ -435,7 +436,7 @@ pub fn launch(
     let anew = || start(&crate::background::Busy::start(app, "Проверка файлов игры"), true);
     let mut mended: Vec<String> = Vec::new();
     let mut how = String::new();
-    // What stopped this start was not Forum Client.
+    // What stopped this start was not mcDev Client.
     let cleared = |began| crate::client::cleared(&dir, shared.as_ref().map(|_| nick), began);
     // A game that has shown its menu needs no mending any more.
     let well = |story: crate::gamelog::Story| {
@@ -444,7 +445,7 @@ pub fn launch(
         }
     };
     let log_path = dir.join(if shared.is_some() { format!("game-latest-{nick}.log") } else { "game-latest.log".to_owned() });
-    // What stopped the game goes to the forum's journal, also when the launcher puts it right.
+    // What stopped the game goes to the site's journal, also when the launcher puts it right.
     let note = |crash: &Crash, said: &str, code: Option<i32>, log: &str, how: Option<&str>, beside: String| {
         let whole = format!("{crash:?}");
         let kind = whole.split(['(', '{', ' ']).next().unwrap_or_default();
@@ -661,7 +662,7 @@ pub fn launch(
             drop(job.take());
             let alive = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
             crate::confirm_install(app, p.name.clone(), p.game.clone(), alive.clone());
-            // Friends see where the player is while the game runs, and the forum counts players,
+            // Friends see where the player is while the game runs, and the site counts players,
             // not windows.
             let watch = (!beside).then(|| crate::activity::watch(app, log_path.clone()));
             let presence = watch.as_ref().map(|w| crate::game_presence(app, run, w.place(), p.resource));
@@ -859,7 +860,7 @@ fn until_over(child: &mut std::process::Child, log: &Path, fallen: impl Fn() -> 
     }
 }
 
-/// Forum Client goes on when a part of it fails and says so in the log: the forum hears it even
+/// mcDev Client goes on when a part of it fails and says so in the log: the site hears it even
 /// when the game itself ended well.
 fn ours_said(app: &AppHandle, p: &Profile, nick: &str, log: &str) {
     let Some(entry) = own_fault(log) else { return };
@@ -868,10 +869,10 @@ fn ours_said(app: &AppHandle, p: &Profile, nick: &str, log: &str) {
     crate::faults::tell(app, crate::faults::Note::new("client", "mod", said).of(p).with(&near, nick));
 }
 
-const OWN_WARNING: &str = "/WARN]: Forum Client: ";
+const OWN_WARNING: &str = "/WARN]: mcDev Client: ";
 
-/// The first warning of Forum Client that is about itself. A player without a network, or behind one
-/// that lets the forum through badly, hears of it from the mod: there is nothing to mend in that.
+/// The first warning of mcDev Client that is about itself. A player without a network, or behind one
+/// that lets the site through badly, hears of it from the mod: there is nothing to mend in that.
 fn own_fault(log: &str) -> Option<&str> {
     const NETWORK: [&str; 5] = ["java.net.", "java.nio.channels.UnresolvedAddressException", "java.nio.channels.ClosedChannelException", "javax.net.ssl.", "java.util.concurrent.TimeoutException"];
     log.match_indices(OWN_WARNING).map(|(at, _)| &log[at..]).find(|entry| {
@@ -980,7 +981,7 @@ fn mend(
     let ours = ours.or_else(|| (silent && crate::appearance::never_ran(dir)).then_some(Ours::Skins));
     let aside = match ours {
         Some(Ours::Skins) if crate::appearance::step_aside(dir) => Some("Мод скинов не подошёл этой сборке — запускаем без него"),
-        Some(Ours::Client) if crate::client::step_aside(dir) => Some("Forum Client не подошёл этой сборке — запускаем без него"),
+        Some(Ours::Client) if crate::client::step_aside(dir) => Some("mcDev Client не подошёл этой сборке — запускаем без него"),
         _ => None,
     };
     if let Some(aside) = aside {
@@ -1012,7 +1013,7 @@ fn mend(
         show("Проверяем файлы сборки".to_owned());
         let repair = crate::install::repair(&progress, http, root, &p.id, token);
         let done = tauri::async_runtime::block_on(repair);
-        // The game's own files come from elsewhere: they are looked through without the forum too.
+        // The game's own files come from elsewhere: they are looked through without the site too.
         checked = done.is_ok() || damaged;
         if let Ok(done) = crate::faults::heard(app, "repair", Some(p), done) {
             crate::faults::unseen(app, &done);
@@ -1024,7 +1025,7 @@ fn mend(
         show(format!("Файл настроек мода был повреждён: {} запускаем ещё раз", if whole { "вернули исходный," } else { "мод создаст новый," }));
         return Some(checked);
     }
-    // What the forum has learned of this fault goes first.
+    // What the site has learned of this fault goes first.
     let rules = tauri::async_runtime::block_on(crate::remedy::rules(&progress, http, p, log, token));
     let aside = before == 0 && crate::remedy::config_aside(dir, &rules);
     // Mods it asks for are brought first. When they do not help or cannot be had, the crash is judged like any other.
@@ -1435,7 +1436,7 @@ fn disk_trouble(e: &io::Error) -> Trouble {
     }
 }
 
-/// The same with the file it was about, for the forum's journal: its name and its folder, for the way
+/// The same with the file it was about, for the site's journal: its name and its folder, for the way
 /// to them holds the name of the computer's owner.
 fn about(trouble: Trouble, file: &Path) -> Trouble {
     let mut names: Vec<_> = file.iter().rev().take(2).map(|part| part.to_string_lossy()).collect();
@@ -1561,7 +1562,7 @@ fn trouble(err: &(dyn std::error::Error + 'static)) -> Trouble {
 /// Prepares the game until it is whole. A dropped connection, a busy host or a held file
 /// is waited out, and the count starts anew with every pass that got further; `quiet` is how
 /// long none may; a file that its host denies is asked for during half a minute. Something broken gets two more passes, where every file is checked by its sum
-/// and the forum is asked first: a provider may answer in place of the game's own hosts.
+/// and the site is asked first: a provider may answer in place of the game's own hosts.
 fn install_game<T, E: std::error::Error + 'static>(
     progress: &dyn Fn(Report),
     arrived: &Cell<bool>,
@@ -1869,7 +1870,7 @@ fn prepare(
             .set_jvm_major(crate::remedy::java(dir))
             .set_main_dir(root.join("runtime"))
             .set_mc_dir(dir.join(".minecraft"))
-            .set_launcher_name("Forum Launcher");
+            .set_launcher_name("mcLauncher");
     };
     let harden = |moj: &mut moj::Installer, check: bool| {
         moj.base_mut()
@@ -1964,7 +1965,7 @@ fn holder<'a>(jvm: &'a [String], class: &str) -> Option<&'a Path> {
     class_path(jvm).into_iter().find(|jar| holds(jar))
 }
 
-/// What the forum should know when Java has not found the class the game begins with.
+/// What the site should know when Java has not found the class the game begins with.
 fn no_class(log: &str, start: &Prepared) -> String {
     if !log.contains("Could not find or load main class") {
         return String::new();
@@ -1986,20 +1987,20 @@ mod tests {
 
     #[test]
     fn a_network_that_is_away_is_no_fault_of_the_mod() {
-        let away = "[10:00:00] [Worker/WARN]: Forum Client: A view of the menus could not be read\n\
+        let away = "[10:00:00] [Worker/WARN]: mcDev Client: A view of the menus could not be read\n\
                     java.net.ConnectException\n\
                     \tat java.net.http/jdk.internal.net.http.common.Utils.toConnectException(Utils.java:1065)\n\
                     Caused by: java.nio.channels.UnresolvedAddressException\n\
                     \t... 22 more\n\
                     [10:00:01] [Render thread/INFO]: Stopping!\n";
         assert_eq!(own_fault(away), None);
-        let own = "[10:00:02] [Render thread/WARN]: Forum Client: The map could not be drawn\n\
+        let own = "[10:00:02] [Render thread/WARN]: mcDev Client: The map could not be drawn\n\
                    java.lang.NullPointerException: x\n\
                    \tat java.net.http/a.B.c(B.java:1)\n";
         let both = format!("{away}{own}");
-        assert!(own_fault(&both).unwrap().starts_with("/WARN]: Forum Client: The map could not be drawn"));
-        assert!(own_fault("[Render thread/WARN]: Forum Client: No room for the chat\n[main/INFO]: next").is_some());
-        assert_eq!(own_fault("[main/INFO]: Forum Client is here"), None);
+        assert!(own_fault(&both).unwrap().starts_with("/WARN]: mcDev Client: The map could not be drawn"));
+        assert!(own_fault("[Render thread/WARN]: mcDev Client: No room for the chat\n[main/INFO]: next").is_some());
+        assert_eq!(own_fault("[main/INFO]: mcDev Client is here"), None);
     }
 
     #[test]
@@ -2083,12 +2084,12 @@ mod tests {
             discovery: format!("{}/api/yggdrasil/discovery", net::SITE),
         };
         let props = session_properties(AuthHosts::Hosts, &auth);
-        assert!(props.contains(&"-Dminecraft.api.session.host=https://forum-minecraft.ru/api/yggdrasil".to_owned()));
+        assert!(props.contains(&"-Dminecraft.api.session.host=https://mcdev.su/api/yggdrasil".to_owned()));
         // The library of 1.21.11 passes over all of them while one of its three is missing.
         for name in ["auth", "account", "session", "services", "profiles"] {
             assert_eq!(props.iter().filter(|p| p.starts_with(&format!("-Dminecraft.api.{name}.host=https://"))).count(), 1, "{name}");
         }
-        assert_eq!(session_properties(AuthHosts::Directory, &auth), vec!["-Dminecraft.api.discovery.host=https://forum-minecraft.ru/api/yggdrasil/discovery".to_owned()]);
+        assert_eq!(session_properties(AuthHosts::Directory, &auth), vec!["-Dminecraft.api.discovery.host=https://mcdev.su/api/yggdrasil/discovery".to_owned()]);
         let mut args: Vec<String> = ["--username", "Alex", "--accessToken", "0", "--userType", "legacy"].map(String::from).to_vec();
         assert!(set_access_token(&mut args, "Alex.0123"));
         assert_eq!(args[3], "Alex.0123");
@@ -2228,10 +2229,10 @@ mod tests {
     }
 
     #[test]
-    fn lists_of_loaders_come_from_the_forum_when_their_host_does_not_answer() {
-        static FORUM: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-        FORUM.set(host("HTTP/1.1 200 OK\r\nContent-Length: 9\r\nConnection: close\r\n\r\n[\"forum\"]")).unwrap();
-        portablemc::download::set_mirror(|url| url.ends_with("/list").then(|| FORUM.get().unwrap().clone()));
+    fn lists_of_loaders_come_from_the_site_when_their_host_does_not_answer() {
+        static SITE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        SITE.set(host("HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\n[\"site\"]")).unwrap();
+        portablemc::download::set_mirror(|url| url.ends_with("/list").then(|| SITE.get().unwrap().clone()));
         let ask = |url: String| {
             let from = std::time::Instant::now();
             let said = tauri::async_runtime::block_on(portablemc::download::answer::<Vec<String>>(&url));
@@ -2241,16 +2242,16 @@ mod tests {
         assert_eq!(ask(format!("{own}/list")).0.unwrap(), ["own"]);
         // A provider's page in place of the list, a refusal, a closed door.
         for reply in ["HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\n<html>", "HTTP/1.1 403 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"] {
-            assert_eq!(ask(format!("{}/list", host(reply))).0.unwrap(), ["forum"], "{reply}");
+            assert_eq!(ask(format!("{}/list", host(reply))).0.unwrap(), ["site"], "{reply}");
         }
         let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-        assert_eq!(ask(format!("http://{closed}/list")).0.unwrap(), ["forum"]);
-        // Silence is waited out once: after it the forum is asked first.
+        assert_eq!(ask(format!("http://{closed}/list")).0.unwrap(), ["site"]);
+        // Silence is waited out once: after it the site is asked first.
         let silent = host("");
         let (said, first) = ask(format!("{silent}/list"));
-        assert!(said.unwrap() == ["forum"] && first.as_secs() < 8, "{first:?}");
+        assert!(said.unwrap() == ["site"] && first.as_secs() < 8, "{first:?}");
         let (said, second) = ask(format!("{silent}/list"));
-        assert!(said.unwrap() == ["forum"] && second.as_secs() < 2, "{second:?}");
+        assert!(said.unwrap() == ["site"] && second.as_secs() < 2, "{second:?}");
         // The list itself has no such version, and without a copy its refusal stands as it is.
         let none = host("HTTP/1.1 400 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         for page in ["list", "other"] {
@@ -2379,7 +2380,7 @@ mod tests {
             fs::write(home.join("bin").join("java.dll"), b"library").unwrap();
             assert!(intact(&start()));
         }
-        // The class the game begins with is looked for in the jars, and the forum hears where it was.
+        // The class the game begins with is looked for in the jars, and the site hears where it was.
         assert_eq!(holder(&start().jvm, "a"), Some(jar.as_path()));
         assert_eq!(holder(&start().jvm, "net.fabricmc.Knot"), None);
         let lost = "Error: Could not find or load main class Main";
@@ -2457,10 +2458,10 @@ mod tests {
         assert_eq!(offline_uuid(root.path(), "AlexCraft").to_string(), previous);
     }
     #[test]
-    #[ignore = "Downloads the game. Set FORUM_GAME_QA to an isolated directory and FORUM_GAME_LOADER to fabric:VERSION."]
+    #[ignore = "Downloads the game. Set MCDEV_GAME_QA to an isolated directory and MCDEV_GAME_LOADER to fabric:VERSION."]
     fn a_loader_described_badly_comes_back() {
-        let root = PathBuf::from(std::env::var_os("FORUM_GAME_QA").expect("isolated directory required"));
-        let loader = std::env::var("FORUM_GAME_LOADER").unwrap();
+        let root = PathBuf::from(std::env::var_os("MCDEV_GAME_QA").expect("isolated directory required"));
+        let loader = std::env::var("MCDEV_GAME_LOADER").unwrap();
         let (loader, version) = loader.split_once(':').unwrap();
         let profile = profiles::new_profile("QA", "1.21.11", loader, version).unwrap();
         let dir = root.join("profiles").join("described");
@@ -2487,20 +2488,20 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Downloads Mojang runtime and starts a real game window. Set FORUM_GAME_QA to an isolated directory."]
-    // FORUM_GAME_LOADER=fabric:0.16.14 starts a loader, FORUM_GAME_MODS names a folder
-    // of jars for its mods, and FORUM_GAME_KEEP leaves the window open until it closes.
-    // FORUM_GAME_DIR starts an installed profile folder instead, FORUM_GAME_VERSION picks
-    // its Minecraft version, and FORUM_GAME_WAIT gives a large pack more seconds to load.
+    #[ignore = "Downloads Mojang runtime and starts a real game window. Set MCDEV_GAME_QA to an isolated directory."]
+    // MCDEV_GAME_LOADER=fabric:0.16.14 starts a loader, MCDEV_GAME_MODS names a folder
+    // of jars for its mods, and MCDEV_GAME_KEEP leaves the window open until it closes.
+    // MCDEV_GAME_DIR starts an installed profile folder instead, MCDEV_GAME_VERSION picks
+    // its Minecraft version, and MCDEV_GAME_WAIT gives a large pack more seconds to load.
     fn launch_real_game() {
         let root = std::path::PathBuf::from(
-            std::env::var_os("FORUM_GAME_QA").expect("isolated directory required"),
+            std::env::var_os("MCDEV_GAME_QA").expect("isolated directory required"),
         );
-        let (loader, loader_version) = std::env::var("FORUM_GAME_LOADER")
+        let (loader, loader_version) = std::env::var("MCDEV_GAME_LOADER")
             .ok()
             .and_then(|v| v.split_once(':').map(|(l, v)| (l.to_owned(), v.to_owned())))
             .unwrap_or(("vanilla".into(), String::new()));
-        let dir = match std::env::var_os("FORUM_GAME_DIR") {
+        let dir = match std::env::var_os("MCDEV_GAME_DIR") {
             Some(installed) => std::path::PathBuf::from(installed),
             None => root.join(if loader == "vanilla" {
                 "qa-instance".to_owned()
@@ -2508,13 +2509,13 @@ mod tests {
                 format!("qa-{loader}")
             }),
         };
-        let version = std::env::var("FORUM_GAME_VERSION").unwrap_or_else(|_| "1.21.1".into());
-        let wait: u64 = std::env::var("FORUM_GAME_WAIT")
+        let version = std::env::var("MCDEV_GAME_VERSION").unwrap_or_else(|_| "1.21.1".into());
+        let wait: u64 = std::env::var("MCDEV_GAME_WAIT")
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(150);
         fs::create_dir_all(dir.join(".minecraft/mods")).unwrap();
-        if let Some(mods) = std::env::var_os("FORUM_GAME_MODS") {
+        if let Some(mods) = std::env::var_os("MCDEV_GAME_MODS") {
             for e in fs::read_dir(mods).unwrap().flatten() {
                 if e.path().extension().is_some_and(|x| x == "jar") {
                     fs::copy(e.path(), dir.join(".minecraft/mods").join(e.file_name())).unwrap();
@@ -2548,7 +2549,7 @@ mod tests {
         let p: Prepared = serde_json::from_slice(&fs::read(recipe).unwrap()).unwrap();
         let log = dir.join("smoke.log");
         let game = dir.join(".minecraft");
-        if std::env::var_os("FORUM_GAME_KEEP").is_some() {
+        if std::env::var_os("MCDEV_GAME_KEEP").is_some() {
             let status = std::process::Command::new(&p.java)
                 .current_dir(&game)
                 .args(crate::crash::jvm_args(crate::memory::Share { heap: crate::memory::heap(&dir), disk: false }, &p.jvm, crate::crash::Machine::of(&p.java), false))
@@ -2588,7 +2589,7 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(400));
             };
             // One that has loaded still has to draw its menu and to stay open.
-            let stay = std::env::var("FORUM_GAME_STAY").ok().and_then(|v| v.parse().ok()).unwrap_or(0u32);
+            let stay = std::env::var("MCDEV_GAME_STAY").ok().and_then(|v| v.parse().ok()).unwrap_or(0u32);
             let ready = ready
                 && (0..stay).all(|_| {
                     std::thread::sleep(std::time::Duration::from_secs(1));

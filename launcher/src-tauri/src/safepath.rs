@@ -211,10 +211,10 @@ mod tests {
     #[test]
     fn paths_read_as_people_write_them() {
         for (long, short) in [
-            (r"\\?\C:\Games\Forum Launcher.exe", r"C:\Games\Forum Launcher.exe"),
+            (r"\\?\C:\Games\mcLauncher.exe", r"C:\Games\mcLauncher.exe"),
             (r"\\?\UNC\nas\games\a.exe", r"\\nas\games\a.exe"),
             (r"C:\Games", r"C:\Games"),
-            ("/usr/bin/forum-launcher", "/usr/bin/forum-launcher"),
+            ("/usr/bin/mclauncher", "/usr/bin/mclauncher"),
         ] {
             assert_eq!(plain(Path::new(long)), PathBuf::from(short));
         }

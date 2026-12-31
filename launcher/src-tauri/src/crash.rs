@@ -72,7 +72,7 @@ pub const PUT_AWAY: &str = "Телефон закрыл игру сам";
 pub enum Ours {
     /// CustomSkinLoader, which shows the player's own skin.
     Skins,
-    /// Forum Client.
+    /// mcDev Client.
     Client,
 }
 
@@ -428,7 +428,7 @@ pub fn ours(log: &str) -> Option<Ours> {
     let blamed = culprits(log);
     let named = blamed.iter().find_map(|id| match id.as_str() {
         "customskinloader" => Some(Ours::Skins),
-        "forumclient" => Some(Ours::Client),
+        "mcdevclient" | "forumclient" => Some(Ours::Client),
         _ => None,
     });
     if named.is_some() {
@@ -440,7 +440,7 @@ pub fn ours(log: &str) -> Option<Ours> {
     if lost.iter().any(|class| class.starts_with("customskinloader/")) {
         return Some(Ours::Skins);
     }
-    if lost.iter().any(|class| class.starts_with("ru/forumminecraft/client/")) {
+    if lost.iter().any(|class| class.starts_with("su/mcdev/client/") || class.starts_with("ru/forumminecraft/client/")) {
         return Some(Ours::Client);
     }
     // Mods write traces of what they go on after: only the one the game ended with counts.
@@ -465,7 +465,8 @@ pub fn ours(log: &str) -> Option<Ours> {
         if place.contains("customskinloader.") || place.contains("$customskinloader$") {
             return Some(Ours::Skins);
         }
-        if place.contains("ru.forumminecraft.client.") || place.contains("$forumclient$") {
+        // Before 2.7.0 the mod had the names of Forum Client.
+        if ["su.mcdev.client.", "$mcdevclient$", "ru.forumminecraft.client.", "$forumclient$"].iter().any(|own| place.contains(own)) {
             return Some(Ours::Client);
         }
     }

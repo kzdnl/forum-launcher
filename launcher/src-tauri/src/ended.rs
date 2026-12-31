@@ -1,6 +1,6 @@
 //! What ends the launcher of macOS and Linux without a word: a fall in native code, or a program
 //! that is gone before its window. No code of its own runs then, so every start leaves a mark, and
-//! the next one tells the forum how the last has ended, with the report that macOS writes about a
+//! the next one tells the site how the last has ended, with the report that macOS writes about a
 //! fall. The game is read the same way: an abort in a library of macOS leaves no report of Java.
 
 #![cfg_attr(windows, allow(dead_code))]
@@ -37,7 +37,7 @@ fn put(home: &Path, at: u64, state: &str) {
 #[cfg(not(windows))]
 pub fn begin(home: &Path) {
     let before = fs::read_to_string(mark(home)).unwrap_or_default();
-    let fall = |since| report("forum-launcher", None, since);
+    let fall = |since| report("mclauncher", None, since);
     let note = last(&before, fall);
     let whole = note.as_ref().is_some_and(|note| !note.log.is_empty());
     if let Some(note) = note {
@@ -99,7 +99,7 @@ fn last(mark: &str, report: impl Fn(SystemTime) -> String) -> Option<Note> {
         _ => ("fell", "Лаунчер неожиданно закрылся"),
     };
     let mut note = Note::new("launcher", kind, message).with(&log, "");
-    note.detail = if version.is_empty() { String::new() } else { format!("Forum Launcher {version}") };
+    note.detail = if version.is_empty() { String::new() } else { format!("mcLauncher {version}") };
     Some(note)
 }
 
@@ -143,7 +143,7 @@ pub fn report_of_game(process: u32, since: SystemTime) -> String {
     String::new()
 }
 
-/// A report of macOS in the form in which Java writes its own, so that the launcher and the forum
+/// A report of macOS in the form in which Java writes its own, so that the launcher and the site
 /// read both alike. Its parts: developer.apple.com, «Interpreting the JSON format of a crash report».
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn told(text: &str, process: Option<u32>) -> Option<String> {
@@ -221,7 +221,7 @@ mod tests {
         assert_eq!(last(&text(), |_| "# C".into()).unwrap().kind, "fell");
         put(home, 1_798_000_000, WAITS);
         let note = last(&text(), none).unwrap();
-        assert_eq!((note.step.as_str(), note.kind.as_str(), note.detail), ("launcher", "unopened", format!("Forum Launcher {}", env!("CARGO_PKG_VERSION"))));
+        assert_eq!((note.step.as_str(), note.kind.as_str(), note.detail), ("launcher", "unopened", format!("mcLauncher {}", env!("CARGO_PKG_VERSION"))));
         closed(home);
         assert_eq!(last(&text(), none), None);
         put(home, 1_798_000_000, "shown");

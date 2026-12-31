@@ -125,9 +125,9 @@ mod tests {
 
     #[test]
     fn header_and_link_info_follow_the_format() {
-        let target = r"C:\Users\Иван\AppData\Local\Programs\Forum Launcher\forum-launcher.exe";
-        let folder = r"C:\Users\Иван\AppData\Local\Programs\Forum Launcher";
-        let b = shortcut(target, folder, "Forum Launcher", None);
+        let target = r"C:\Users\Иван\AppData\Local\Programs\mcLauncher\mcLauncher.exe";
+        let folder = r"C:\Users\Иван\AppData\Local\Programs\mcLauncher";
+        let b = shortcut(target, folder, "mcLauncher", None);
         assert_eq!(u32_at(&b, 0), 0x4c);
         assert_eq!(&b[4..20], &[0x01, 0x14, 0x02, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x46]);
         assert_eq!(u32_at(&b, 20), 0x02 | 0x04 | 0x10 | 0x40 | 0x80);
@@ -154,7 +154,7 @@ mod tests {
             strings.push(String::from_utf16(&units).unwrap());
             at += 2 + n * 2;
         }
-        assert_eq!(strings, ["Forum Launcher", folder, target]);
+        assert_eq!(strings, ["mcLauncher", folder, target]);
         assert_eq!(&b[at..], &[0, 0, 0, 0]);
     }
 

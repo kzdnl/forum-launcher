@@ -1,14 +1,14 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Forum Launcher",
-  "version": "2.0.2",
+  "productName": "mcLauncher",
+  "version": "2.1.0",
   "identifier": "ru.forumminecraft.launcher",
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Forum Launcher",
+        "title": "mcLauncher",
         "width": 1080,
         "height": 740,
         "minWidth": 360,
@@ -16,7 +16,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://forum-minecraft.ru data: blob:; media-src 'self' data:; connect-src ipc: http://ipc.localhost https://forum-minecraft.ru/cosmetics/models/ https://forum-minecraft.ru/static/looks/ https://forum-minecraft.ru/static/garage/; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://mcdev.su https://forum-minecraft.ru data: blob:; media-src 'self' data:; connect-src ipc: http://ipc.localhost https://mcdev.su/cosmetics/models/ https://mcdev.su/static/looks/ https://mcdev.su/static/garage/; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'"
     }
   },
   "bundle": {
@@ -36,16 +36,22 @@
         "depends": ["xdg-utils"],
         "recommends": ["xdg-desktop-portal", "zenity", "gstreamer1.0-plugins-good", "gstreamer1.0-plugins-bad", "gstreamer1.0-nice", "gstreamer1.0-libav"],
         "section": "games",
-        "files": { "/usr/share/doc/forum-launcher/copyright": "../LICENSE" }
+        "provides": ["forum-launcher"],
+        "conflicts": ["forum-launcher"],
+        "replaces": ["forum-launcher"],
+        "files": {
+          "/usr/bin/forum-launcher": "linux/forum-launcher",
+          "/usr/share/doc/mc-launcher/copyright": "../LICENSE"
+        }
       }
     },
-    "shortDescription": "Minecraft, моды и серверы forum-minecraft.ru",
-    "longDescription": "Вход по нику или аккаунту форума, серверы мониторинга, сборки и моды из каталога."
+    "shortDescription": "Minecraft, моды и серверы mcDev",
+    "longDescription": "Вход по нику или аккаунту mcDev, серверы мониторинга, сборки и моды из каталога."
   },
   "plugins": {
     "deep-link": {
-      "desktop": { "schemes": ["forumcraft"] },
-      "mobile": [{ "scheme": ["forumcraft"], "appLink": false }]
+      "desktop": { "schemes": ["mcdev", "forumcraft"] },
+      "mobile": [{ "scheme": ["mcdev", "forumcraft"], "appLink": false }]
     }
   }
 }

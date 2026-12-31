@@ -1,4 +1,4 @@
-//! Where macOS and Linux keep the player's key to the forum: a file that only their own account can
+//! Where macOS and Linux keep the player's key to the site: a file that only their own account can
 //! open. The store of passwords of macOS asks for the password of the computer anew after every
 //! update of a program without a paid certificate, and many a Linux has no such store at all.
 

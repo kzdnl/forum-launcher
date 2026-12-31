@@ -32,8 +32,8 @@ impl Activity {
         }
     }
 
-    /// The place as the forum is told it with the signal that the game runs: a word and, for a
-    /// server, a hash of its address, the one Forum Client makes too (Presence.java). The forum
+    /// The place as the site is told it with the signal that the game runs: a word and, for a
+    /// server, a hash of its address, the one mcDev Client makes too (Presence.java). The site
     /// recognises the servers of its catalogue by it and learns nothing of the others.
     pub fn told(&self) -> (&'static str, String) {
         match self.kind {
@@ -107,7 +107,7 @@ pub fn parse(line: &str) -> Option<Activity> {
         return Some(Activity::of("menu"));
     }
     // The connection to a server or a friend's world broke (1.20.5+), or there was none at all.
-    // Of those who leave by hand the log says nothing: Forum Client tells of them.
+    // Of those who leave by hand the log says nothing: mcDev Client tells of them.
     if line.contains("Client disconnected with reason: ") || line.contains("Couldn't connect to server") {
         return Some(Activity::of("menu"));
     }
@@ -216,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn tells_the_forum_a_name_of_the_server_and_not_its_address() {
+    fn tells_the_site_a_name_of_the_server_and_not_its_address() {
         let at = |line: &str| parse(line).unwrap().told();
         let mark = "71428285398c8eca7969f9d6eb187b0936fac62859765053aa3bead2e7f2a82e";
         assert_eq!(at("[Render thread/INFO]: Connecting to MC.example.org, 25565"), ("server", mark.to_owned()));

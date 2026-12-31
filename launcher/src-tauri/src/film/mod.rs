@@ -5,7 +5,7 @@
 //! files (cam.rs and what it uses: mf.rs, ear.rs, mix.rs, reel.rs, mp4.rs). The launcher stands
 //! between the two (door.rs) and holds the library of films for its pages and the editor
 //! (shelf.rs), takes the noise out of voices for it (hush.rs), brings music (tunes.rs) and puts
-//! what is ready on the forum (post.rs).
+//! what is ready on the site (post.rs).
 
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 

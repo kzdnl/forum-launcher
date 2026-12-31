@@ -49,9 +49,9 @@ interface GameInput {
     fun type()
     /** A finger has pressed the picture of a menu here. */
     fun tapped(x: Float, y: Float)
-    /** Presses something of Forum Client by its name, or lets it go. */
+    /** Presses something of mcDev Client by its name, or lets it go. */
     fun act(id: String, down: Boolean)
-    /** The buttons of Forum Client's things on the screen are others now. */
+    /** The buttons of mcDev Client's things on the screen are others now. */
     fun pinned()
 }
 
@@ -73,7 +73,7 @@ object Keys {
     const val T = 84
     const val SHIFT = 340
     const val CTRL = 341
-    // What Forum Client listens to until the player chooses other keys in its settings.
+    // What mcDev Client listens to until the player chooses other keys in its settings.
     const val EMOTES = 66
     const val ZOOM = 67
     const val ANSWER = 72
@@ -228,10 +228,10 @@ object ControlMath {
     fun option(options: String, name: String) = options.lineSequence()
         .firstOrNull { it.startsWith("$name:") }?.substringAfter(':')?.trim()?.toIntOrNull()
 
-    /** Whether Forum Client is among the mods of the game: its buttons do nothing without it. */
-    fun hasClient(mods: Array<String>?) = mods.orEmpty().any { it.startsWith("forum-client-") && it.endsWith(".jar") }
+    /** Whether mcDev Client is among the mods of the game, under its name or the one before 2.7.0: its buttons do nothing without it. */
+    fun hasClient(mods: Array<String>?) = mods.orEmpty().any { (it.startsWith("mcdev-client-") || it.startsWith("forum-client-")) && it.endsWith(".jar") }
 
-    /** What the buttons cover, said to Forum Client so that its panels keep off them: a line for each with its left, top, width and height as shares of the screen. */
+    /** What the buttons cover, said to mcDev Client so that its panels keep off them: a line for each with its left, top, width and height as shares of the screen. */
     fun covered(areas: List<Area>, width: Int, height: Int) = areas.joinToString("") {
         String.format(Locale.ROOT, "%.4f %.4f %.4f %.4f\n", it.left / width, it.top / height, it.width / width, it.height / height)
     }
@@ -608,7 +608,7 @@ class HotbarStrip(context: Context, private val settings: ControlSettings, priva
 }
 
 /**
- * The on-screen controls of the game, written for Forum Launcher after the behaviour players
+ * The on-screen controls of the game, written for mcLauncher after the behaviour players
  * know from Bedrock and Amethyst: a floating stick, a thumb arc of buttons, the hotbar under
  * the finger, gestures on the picture and a layout of its own for menus.
  */
@@ -625,7 +625,7 @@ class TouchControls(private val activity: Activity, private val scene: FrameLayo
     private var hotbar: HotbarStrip? = null
     private var drawer: View? = null
     private var unhide: PadButton? = null
-    /** What Forum Client can be asked for, by its names; empty until it tells, and with an older one always. */
+    /** What mcDev Client can be asked for, by its names; empty until it tells, and with an older one always. */
     private var acts = emptyMap<String, ClientAct>()
     /** The keys of a computer over the game, and where the player chooses one for a button. */
     private var panel: KeyPanel? = null
@@ -930,14 +930,14 @@ class TouchControls(private val activity: Activity, private val scene: FrameLayo
         // Everything of the client is one finger away: the wheel of actions leads to emotes, graffiti, marks and the rest, the menu to its settings.
         val hasClient = ControlMath.hasClient(File(gameDir, "mods").list())
         if (WHEEL in acts && settings.topWheel) bar(top, wheel("wheel", "Колесо действий", "Действия", WHEEL), small)
-        if (hasClient && settings.topClient) bar(top, client("client", "Меню и настройки Forum Client", "Клиент", MENU, Keys.CLIENT), small)
+        if (hasClient && settings.topClient) bar(top, client("client", "Меню и настройки mcDev Client", "Клиент", MENU, Keys.CLIENT), small)
         bar(top, pad("inventory", "Инвентарь", PadButton.Mode.HOLD, "Рюкзак") { input.key(Keys.E, it) }, small)
         bar(top, pad("chat", "Чат", PadButton.Mode.CLICK, "Чат") { input.type() }, small)
         bar(top, pad("pause", "Пауза", PadButton.Mode.CLICK, "Пауза") { tap(Keys.ESC) }, small)
         add(top, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, edge / 2, edge / 2, 0) }, worldViews)
         movable["top"] = top
 
-        // The drawer: what players need less often, and under it what Forum Client keeps on keys a phone does not have.
+        // The drawer: what players need less often, and under it what mcDev Client keeps on keys a phone does not have.
         val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END; visibility = View.GONE }
         val rare = mutableListOf(
             pad("view", "Вид от третьего лица", PadButton.Mode.HOLD, "Камера") { input.key(Keys.F5, it) },
@@ -954,7 +954,7 @@ class TouchControls(private val activity: Activity, private val scene: FrameLayo
         if (hasClient) {
             // What the player has taken off the top row is still here.
             if (WHEEL in acts && !settings.topWheel) rare += wheel("wheel", "Колесо действий", "Действия", WHEEL)
-            if (!settings.topClient) rare += client("client", "Меню и настройки Forum Client", "Клиент", MENU, Keys.CLIENT)
+            if (!settings.topClient) rare += client("client", "Меню и настройки mcDev Client", "Клиент", MENU, Keys.CLIENT)
             rare += client("emotes", "Эмоции", "Эмоции", "act:emotes", Keys.EMOTES)
             rare += client("graffiti", "Граффити", "Граффити", "act:graffiti.wheel", Keys.GRAFFITI)
             rare += client("again", "Повторить последнее граффити", "Ещё раз", "act:graffiti.again", Keys.AGAIN)
@@ -1088,7 +1088,7 @@ class TouchControls(private val activity: Activity, private val scene: FrameLayo
         show(inWorld)
     }
 
-    /** The menu of Forum Client has a cross and fields of its own: the buttons would lie on it. Back works as ever. */
+    /** The menu of mcDev Client has a cross and fields of its own: the buttons would lie on it. Back works as ever. */
     fun own(on: Boolean) {
         if (on == owns) return
         owns = on

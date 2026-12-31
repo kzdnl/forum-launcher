@@ -1,30 +1,33 @@
 #!/bin/bash
-# Forum Launcher @VERSION@ для macOS / for macOS
+# mcLauncher @VERSION@ для macOS / for macOS
 # @BASE@/launcher/
 #
-# Команда скачивает образ с форума, сверяет его контрольную сумму, кладёт лаунчер в «Программы»
-# и открывает его. Прав администратора она не просит, других файлов не трогает. Если установка
-# не удалась, форум узнаёт шаг, на котором она остановилась, и версию macOS, больше ничего.
-# The command downloads the image from the forum, compares its checksum, puts the launcher into
-# Applications and opens it. It asks for no administrator and touches no other files. When the
-# installation fails, the forum learns the step it stopped at and the version of macOS, nothing else.
+# Команда скачивает образ с mcDev, сверяет его контрольную сумму, кладёт лаунчер в «Программы»
+# и открывает его. Прежний Forum Launcher он при этом заменяет, вход, сборки и миры остаются. Прав
+# администратора команда не просит, других файлов не трогает. Если установка не удалась, mcDev
+# узнаёт шаг, на котором она остановилась, и версию macOS, больше ничего.
+# The command downloads the image from mcDev, compares its checksum, puts the launcher into
+# Applications and opens it. It takes the place of the former Forum Launcher; the sign-in, the packs
+# and the worlds stay. The command asks for no administrator and touches no other files. When the
+# installation fails, mcDev learns the step it stopped at and the version of macOS, nothing else.
 
 set -u
 
 # The whole work is one function: a script that was cut off on its way does nothing.
-forum_launcher() {
-  local link="@BASE@/launcher/download/@FILE@" sum="@SHA256@" name="Forum Launcher.app"
+mclauncher() {
+  # The launcher was called Forum Launcher before 2.1.0, and so are the programs of those days.
+  local link="@BASE@/launcher/download/@FILE@" sum="@SHA256@" name="mcLauncher.app" former="Forum Launcher.app"
   local russian="" system dir folder home fresh old got
 
   case "$(defaults read -g AppleLanguages 2>/dev/null | tr -d ' "\n' | cut -c2-3)" in ru | uk | be | kk) russian=1 ;; esac
   say_it() { if [ -n "$russian" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
   stop_it() { say_it "$1" "$2" >&2; return 1; }
   tell_it() {
-    curl -fsS -m 10 -o /dev/null -H "Content-Type: application/json" -A "ForumLauncherSetup/@VERSION@ (macos; forum-minecraft.ru)" \
+    curl -fsS -m 10 -o /dev/null -H "Content-Type: application/json" -A "mcLauncherSetup/@VERSION@ (macos; mcdev.su)" \
       -d "{\"step\":\"setup\",\"kind\":\"$1\",\"message\":\"Команда установки macOS: $2\",\"detail\":\"${3:-}\",\"launcher\":\"@VERSION@\",\"system\":\"macOS $(sw_vers -productVersion) $(uname -m)\",\"from\":\"$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')\"}" \
       "@BASE@/api/launcher/fault" >/dev/null 2>&1 || true
   }
-  runs_it() { pgrep -x forum-launcher >/dev/null; }
+  runs_it() { pgrep -x mclauncher >/dev/null || pgrep -x forum-launcher >/dev/null; }
 
   if [ "$(uname -s)" != Darwin ]; then
     stop_it "Эта команда только для macOS. Другие системы: @BASE@/launcher/" "This command is for macOS only. Other systems: @BASE@/launcher/"
@@ -40,17 +43,17 @@ forum_launcher() {
     return 1
   fi
   if runs_it; then
-    stop_it "Forum Launcher сейчас открыт. Закройте его и повторите команду." "Forum Launcher is open now. Close it and run the command again."
+    stop_it "mcLauncher сейчас открыт. Закройте его и повторите команду." "mcLauncher is open now. Close it and run the command again."
     return 1
   fi
 
-  dir="$(mktemp -d "${TMPDIR:-/tmp}/forum-launcher.XXXXXX")" || return 1
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/mclauncher.XXXXXX")" || return 1
   # shellcheck disable=SC2064
   trap "hdiutil detach -quiet -force '$dir/image' 2>/dev/null; rm -rf '$dir'" EXIT
 
-  say_it "Скачиваю Forum Launcher @VERSION@…" "Downloading Forum Launcher @VERSION@…"
+  say_it "Скачиваю mcLauncher @VERSION@…" "Downloading mcLauncher @VERSION@…"
   got=0
-  curl -fL --progress-bar --retry 5 --retry-delay 2 --connect-timeout 20 -A "ForumLauncherSetup/@VERSION@ (macos; forum-minecraft.ru)" -o "$dir/launcher.dmg" "$link" || got=$?
+  curl -fL --progress-bar --retry 5 --retry-delay 2 --connect-timeout 20 -A "mcLauncherSetup/@VERSION@ (macos; mcdev.su)" -o "$dir/launcher.dmg" "$link" || got=$?
   if [ "$got" != 0 ]; then
     tell_it download "образ не скачался" "curl $got"
     stop_it "Не удалось скачать лаунчер. Проверьте интернет и повторите команду." "The launcher could not be downloaded. Check the internet and run the command again."
@@ -63,6 +66,11 @@ forum_launcher() {
     return 1
   fi
 
+  mkdir "$dir/image"
+  got=""
+  hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$dir/image" "$dir/launcher.dmg" || got=image
+  # An image of a release before the new name has the program under the former one.
+  if [ -z "$got" ] && [ ! -e "$dir/image/$name" ]; then name="$former"; fi
   # Without rights to the common folder the launcher settles in the player's own one.
   folder=/Applications
   if [ ! -w "$folder" ] || { [ -e "$folder/$name" ] && [ ! -w "$folder/$name" ]; }; then
@@ -72,9 +80,6 @@ forum_launcher() {
   home="$folder/$name" fresh="$folder/.$name.new" old="$folder/.$name.old"
   say_it "Устанавливаю в ${folder}…" "Installing into ${folder}…"
   rm -rf "$fresh" "$old"
-  mkdir "$dir/image"
-  got=""
-  hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$dir/image" "$dir/launcher.dmg" || got=image
   [ -n "$got" ] || ditto "$dir/image/$name" "$fresh" || got=copy
   [ -n "$got" ] || codesign --verify --deep --strict "$fresh" || got=signature
   if [ -n "$got" ]; then
@@ -96,11 +101,13 @@ forum_launcher() {
     return 1
   fi
   rm -rf "$old"
-  say_it "Готово: Forum Launcher @VERSION@ установлен и открывается." "Done: Forum Launcher @VERSION@ is installed and is being opened."
+  # One launcher stays, not two: what it keeps lies elsewhere and is the same for both names.
+  if [ "$name" != "$former" ]; then rm -rf "/Applications/$former" "$HOME/Applications/$former" 2>/dev/null; fi
+  say_it "Готово: mcLauncher @VERSION@ установлен и открывается." "Done: mcLauncher @VERSION@ is installed and is being opened."
   open "$home"
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
     # A launcher that falls at once is seen for a moment.
-    if runs_it && sleep "${FORUM_LAUNCHER_WAIT:-4}" && runs_it; then return 0; fi
+    if runs_it && sleep "${MCLAUNCHER_WAIT:-4}" && runs_it; then return 0; fi
     sleep 1
   done
   tell_it unopened "лаунчер установлен и не открылся"
@@ -108,4 +115,4 @@ forum_launcher() {
     "The launcher is installed but has not opened. Open it from the Applications folder; if that does not help, write to us: @BASE@/contact/"
 }
 
-forum_launcher
+mclauncher

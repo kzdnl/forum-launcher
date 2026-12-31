@@ -10,7 +10,7 @@ globalThis.forumDecor = (() => {
      they take it, depth how dark they are. "backdrop" takes its colour from the place and
      "outfit" from what the player wears. */
   const THEMES = [
-    { id: "diamond", title: "Diamond", hint: "Forum blue", accent: "#46abff", tone: "#2f6fd0" },
+    { id: "diamond", title: "Diamond", hint: "mcDev blue", accent: "#46abff", tone: "#2f6fd0" },
     { id: "backdrop", title: "To match the background", hint: "The color comes from the chosen place" },
     { id: "outfit", title: "To match your outfit", hint: "The color of your wardrobe items" },
     { id: "emerald", title: "Emerald", hint: "Green and deep pine", accent: "#3fd98a", tone: "#1f9a6a" },
@@ -26,7 +26,7 @@ globalThis.forumDecor = (() => {
     { id: "own", title: "Your own colors", hint: "Two colors, depth and saturation" },
   ];
 
-  /* Places photographed in the game itself, all round, and the skies of Forum Visuals over the
+  /* Places photographed in the game itself, all round, and the skies of mcDev Visuals over the
      same shore. light is the hour for the player and for the land under a sky; from is where
      the turn begins, in degrees; falls is what the game lets fall or fly there; tone is the
      colour taken from the place; stand is the platform that suits it. swing: the view goes there

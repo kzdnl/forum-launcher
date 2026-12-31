@@ -1,6 +1,6 @@
 //! Games before 1.16 have the address of Mojang's session service written into their auth library,
 //! and there is no property that changes it. Such a game gets a copy of the library in which the
-//! two questions about joining a world go to the forum: friends with offline accounts get into each
+//! two questions about joining a world go to the site: friends with offline accounts get into each
 //! other's worlds there as in the new versions. Skins and licensed players stay with Mojang.
 
 use sha2::{Digest, Sha256};
@@ -26,7 +26,7 @@ pub fn jar(jvm: &[String]) -> Option<&str> {
     })
 }
 
-/// The same class with both addresses at the forum, or None when it is written in another way.
+/// The same class with both addresses at the site, or None when it is written in another way.
 fn redirected(class: &[u8], session: &str) -> Option<Vec<u8>> {
     let short = |at: usize| Some(u16::from_be_bytes([*class.get(at)?, *class.get(at + 1)?]));
     if class.get(..4)? != [0xca, 0xfe, 0xba, 0xbe] {
@@ -70,7 +70,7 @@ fn copy(library: &Path, session: &str, folder: &Path) -> Option<PathBuf> {
     let mut sum = Sha256::new();
     sum.update(&bytes);
     sum.update(session.as_bytes());
-    let out = folder.join(format!("authlib-forum-{}.jar", &hex::encode(sum.finalize())[..16]));
+    let out = folder.join(format!("authlib-mcdev-{}.jar", &hex::encode(sum.finalize())[..16]));
     if out.is_file() {
         return Some(out);
     }
@@ -124,15 +124,15 @@ mod tests {
     }
 
     #[test]
-    fn an_old_game_asks_the_forum_about_joining() {
+    fn an_old_game_asks_the_site_about_joining() {
         let folder = tempfile::tempdir().unwrap();
         let texts = ["join", &format!("{MOJANG}join"), &format!("{MOJANG}profile/"), &format!("{MOJANG}hasJoined")];
-        let session = "https://forum-minecraft.ru/api/yggdrasil";
+        let session = "https://mcdev.su/api/yggdrasil";
         let ours = [
             "join",
-            "https://forum-minecraft.ru/api/yggdrasil/session/minecraft/join",
+            "https://mcdev.su/api/yggdrasil/session/minecraft/join",
             &format!("{MOJANG}profile/"),
-            "https://forum-minecraft.ru/api/yggdrasil/session/minecraft/hasJoined",
+            "https://mcdev.su/api/yggdrasil/session/minecraft/hasJoined",
         ];
         assert_eq!(redirected(&class(&texts), session).unwrap(), class(&ours));
         // A library that asks in another way is left alone.

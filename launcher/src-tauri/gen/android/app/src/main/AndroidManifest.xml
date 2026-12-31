@@ -60,7 +60,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
-        android:theme="@style/Theme.forum_launcher"
+        android:theme="@style/Theme.mclauncher"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
         <!-- Neither activity survives being made again: the page would drop its call and world,
              the game would start a second Java. So a gamepad, an unfolded screen, a new wallpaper
@@ -84,6 +84,7 @@
                 <action android:name="org.chromium.arc.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mcdev" />
                 <data android:scheme="forumcraft" />
             </intent-filter>
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->

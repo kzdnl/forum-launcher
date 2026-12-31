@@ -1,5 +1,5 @@
-//! Whole clients the forum offers beside Minecraft profiles, such as Horizon Orbital:
-//! one program file each, downloaded through the forum, checked against its hash and
+//! Whole clients the site offers beside Minecraft profiles, such as Horizon Orbital:
+//! one program file each, downloaded through the site, checked against its hash and
 //! started by the launcher. The program keeps its own settings and worlds; the
 //! launcher keeps only the file, in `apps/<key>`.
 use crate::{
@@ -15,7 +15,7 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, State};
 
-/// The newest file of the program, as the forum lists it.
+/// The newest file of the program, as the site lists it.
 #[derive(Deserialize)]
 pub struct AppFile {
     url: String,
@@ -131,7 +131,7 @@ pub async fn app_install(app: AppHandle, state: State<'_, AppState>, key: String
     Ok(rec)
 }
 
-/// Starts the program after checking it is still the file the forum gave.
+/// Starts the program after checking it is still the file the site gave.
 #[tauri::command]
 pub async fn app_run(app: AppHandle, key: String) -> Result<()> {
     windows_only()?;
@@ -167,7 +167,7 @@ pub fn app_remove(app: AppHandle, state: State<'_, AppState>, key: String) -> Re
 }
 
 /// Opens the folder where the program keeps its settings and worlds, a folder of the
-/// user's local application data named by the forum.
+/// user's local application data named by the site.
 #[tauri::command]
 pub fn app_open_data(app: AppHandle, data: String) -> Result<()> {
     use tauri_plugin_opener::OpenerExt;

@@ -4,7 +4,7 @@
 //! that let themselves be asked (players_macos.rs). On Android the process of the game does the
 //! same by itself, see GameMusic.kt.
 //!
-//! Every start of the game gets a port on 127.0.0.1 and a secret. Forum Client comes there
+//! Every start of the game gets a port on 127.0.0.1 and a secret. mcDev Client comes there
 //! only while its player keeps the music on, says the secret in the first line, and from
 //! then on both sides send JSON, one message a line. Nothing leaves the computer, and
 //! nothing is written to a file or a log.
@@ -527,11 +527,11 @@ mod tests {
     }
 
     /// The real players of this computer for a game or for Bench of the mod: writes the
-    /// flag for Java to the file FORUM_MUSIC and serves until the file is gone.
+    /// flag for Java to the file MCDEV_MUSIC and serves until the file is gone.
     #[tokio::test]
     #[ignore = "waits for a game"]
     async fn a_game_hears_the_real_players() {
-        let file = std::env::var("FORUM_MUSIC").expect("FORUM_MUSIC names a file");
+        let file = std::env::var("MCDEV_MUSIC").expect("MCDEV_MUSIC names a file");
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let secret = hex::encode(rand::random::<[u8; 16]>());
         std::fs::write(&file, format!("-Dforum.music={}:{secret}", listener.local_addr().unwrap().port())).unwrap();

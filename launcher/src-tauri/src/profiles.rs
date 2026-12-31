@@ -335,7 +335,7 @@ pub async fn fitting_loader(progress: &net::Progress, client: &reqwest::Client, 
         _ => format!("https://meta.prismlauncher.org/v1/{uid}/index.json"),
     };
     let absent = "Загрузчик для этой версии Minecraft отсутствует";
-    // A player who cannot reach the loader's own site gets the list through the forum.
+    // A player who cannot reach the loader's own site gets the list through the site.
     let mut routes = vec![reqwest::Url::parse(&endpoint).map_err(error)?];
     routes.extend(net::game_mirror(&endpoint).and_then(|m| reqwest::Url::parse(&m).ok()));
     let told = |stop: Stop| if stop.passes() { stop } else { Stop::new(Kind::Final, absent) };

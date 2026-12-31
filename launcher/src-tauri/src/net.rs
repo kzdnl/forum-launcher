@@ -12,7 +12,10 @@ use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256, Sha512};
 use url::Url;
 
-pub const SITE: &str = "https://forum-minecraft.ru";
+pub const SITE: &str = "https://mcdev.su";
+/// The address of the site before 2.1.0. Answers of the site and what the player has kept may still
+/// name it.
+const FORMER_SITE: &str = "https://forum-minecraft.ru";
 pub const MAX_FILE: u64 = 2 * 1024 * 1024 * 1024;
 pub type Result<T, E = String> = std::result::Result<T, E>;
 pub fn error(e: impl std::fmt::Display) -> String {
@@ -44,7 +47,7 @@ pub struct Stop {
     pub message: String,
     /// Only some files of a build are missing: the player may go without them.
     pub partial: bool,
-    /// What the library or the system said, for the forum's journal of faults alone.
+    /// What the library or the system said, for the site's journal of faults alone.
     pub detail: String,
     /// What a program the launcher ran has said before it stopped, for the same journal.
     pub log: String,
@@ -157,7 +160,7 @@ fn in_words(e: &reqwest::Error) -> Stop {
         // a program between the launcher and the site.
         if said.contains("certificate") {
             return Stop::new(Kind::Offline, if said.contains("UnknownIssuer") {
-                "Защищённое соединение подменяет антивирус, прокси или VPN. Отключите в нём проверку HTTPS для Forum Launcher и попробуйте ещё раз."
+                "Защищённое соединение подменяет антивирус, прокси или VPN. Отключите в нём проверку HTTPS для mcLauncher и попробуйте ещё раз."
             } else {
                 "Сервер не подтвердил свой сертификат. Проверьте дату и время на устройстве."
             });
@@ -230,12 +233,13 @@ impl Drop for Turn {
     }
 }
 
-/// The forum counts open launchers by this name; the system tells its analytics which
-/// package they came from. The game installer sends it too, so the forum relays game
-/// files only to the launcher.
+/// The site counts open launchers by this name; the system tells its analytics which
+/// package they came from. The game installer sends it too, so the site relays game
+/// files only to the launcher. It begins as before 2.1.0: by that the guard in front of
+/// the site lets the launcher in, and the statistics go on.
 pub fn agent() -> String {
     format!(
-        "ForumLauncher/{} ({}; forum-minecraft.ru)",
+        "ForumLauncher/{} ({}; mcLauncher; mcdev.su)",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS
     )
@@ -277,8 +281,8 @@ fn passing(status: StatusCode) -> bool {
 /// What a status other than success means for the player.
 fn refusal(status: StatusCode) -> Stop {
     match status {
-        StatusCode::UNAUTHORIZED => "Войдите в аккаунт форума".into(),
-        StatusCode::FORBIDDEN => "Для этого файла требуется доступ на форуме".into(),
+        StatusCode::UNAUTHORIZED => "Войдите в аккаунт mcDev".into(),
+        StatusCode::FORBIDDEN => "Для этого файла требуется доступ на mcDev".into(),
         StatusCode::NOT_FOUND | StatusCode::GONE => Stop::new(Kind::Unavailable, "Публикация или файл больше недоступны"),
         s if passing(s) => Stop::new(Kind::Busy, format!("Сервер временно не отвечает ({}). Повторите через минуту.", s.as_u16())),
         s => format!("Сервис вернул ошибку {}", s.as_u16()).into(),
@@ -346,7 +350,7 @@ pub async fn patient<T: DeserializeOwned>(
 ) -> Result<T, Stop> {
     ask(progress, client, routes, &[], token, Duration::from_secs(180)).await
 }
-/// The same for a question too long for an address: it goes to the forum as a form.
+/// The same for a question too long for an address: it goes to the site as a form.
 pub async fn patient_form<T: DeserializeOwned>(
     progress: &Progress,
     client: &Client,
@@ -356,13 +360,13 @@ pub async fn patient_form<T: DeserializeOwned>(
 ) -> Result<T, Stop> {
     ask(progress, client, &[url], form, token, Duration::from_secs(180)).await
 }
-/// A form for the forum.
+/// A form for the site.
 pub fn posted(client: &Client, url: Url, form: &[(&str, &str)]) -> reqwest::RequestBuilder {
     marked(client, url).form(form)
 }
-/// Something that is no plain form, a file for one. The forum takes it only with the same mark in the cookie
+/// Something that is no plain form, a file for one. The site takes it only with the same mark in the cookie
 /// and in the header. The kind of the body is left to the caller: a header set twice goes out twice, and the
-/// forum believes the first one.
+/// site believes the first one.
 pub fn marked(client: &Client, url: Url) -> reqwest::RequestBuilder {
     let csrf = hex::encode(rand::random::<[u8; 32]>());
     crate::tongue::asked(client.post(url)).header("Cookie", format!("fm_csrf={csrf}")).header("X-CSRF-Token", csrf)
@@ -422,9 +426,17 @@ async fn ask<T: DeserializeOwned>(
 }
 pub fn site_url(path: &str) -> Result<Url> {
     if !path.starts_with('/') || path.starts_with("//") || path.contains('\\') {
-        return Err("Неверный путь форума".into());
+        return Err("Неверный путь mcDev".into());
     }
     Url::parse(&format!("{SITE}{path}")).map_err(error)
+}
+/// An address of the site as it is today: the former one only sends on to it, and a request of
+/// the launcher is not sent on.
+pub fn todays(address: &str) -> String {
+    match address.strip_prefix(FORMER_SITE) {
+        Some(rest) if rest.is_empty() || rest.starts_with(['/', '?']) => format!("{SITE}{rest}"),
+        _ => address.to_owned(),
+    }
 }
 pub async fn get<T: DeserializeOwned>(client: &Client, url: Url, token: Option<&str>) -> Result<T> {
     let mut req = pressed(client.get(url));
@@ -433,8 +445,8 @@ pub async fn get<T: DeserializeOwned>(client: &Client, url: Url, token: Option<&
     }
     json(req.send().await.map_err(|e| unanswered(&e))?).await
 }
-/// Original hosts the catalog may name for a file: the same list the forum mirror
-/// copies from, so a player can fetch the bytes directly when the forum cannot.
+/// Original hosts the catalog may name for a file: the same list the site mirror
+/// copies from, so a player can fetch the bytes directly when the site cannot.
 fn origin_url(url: &Url) -> bool {
     url.host_str().is_some_and(|h| {
         matches!(
@@ -455,15 +467,15 @@ fn delivery_url(url: &Url) -> bool {
         && url.username().is_empty()
         && url.password().is_none()
         && url.port().is_none()
-        && (url.host_str() == Some("forum-minecraft.ru") || origin_url(url))
+        && (url.origin().ascii_serialization() == SITE || origin_url(url))
 }
-/// Both forum routes stream the bytes directly. For cold catalog files the
+/// Both site routes stream the bytes directly. For cold catalog files the
 /// relay can also fetch a validated original while the mirror is filling. Last comes
-/// the forum's relay of the original itself, which needs neither the catalog nor the mirror.
-pub fn sources(forum: Url, originals: &[String]) -> Vec<Url> {
-    let mut relay = forum.clone();
+/// the site's relay of the original itself, which needs neither the catalog nor the mirror.
+pub fn sources(site: Url, originals: &[String]) -> Vec<Url> {
+    let mut relay = site.clone();
     relay.query_pairs_mut().append_pair("relay", "1");
-    let mut list = vec![forum, relay];
+    let mut list = vec![site, relay];
     for raw in originals.iter().take(6) {
         match Url::parse(raw) {
             Ok(u) if delivery_url(&u) && origin_url(&u) && !list.contains(&u) => list.push(u),
@@ -478,14 +490,14 @@ pub fn sources(forum: Url, originals: &[String]) -> Vec<Url> {
     list.extend(relayed);
     list
 }
-/// The forum's relay of a public file at its own address.
+/// The site's relay of a public file at its own address.
 pub fn upstream(url: &Url) -> Option<Url> {
     let mut relay = site_url("/api/launcher/upstream").ok()?;
     relay.query_pairs_mut().append_pair("url", url.as_str());
     Some(relay)
 }
 /// Hosts the game installer reads Minecraft, Java and the loaders from: the same list
-/// the forum relays for players who cannot reach them.
+/// the site relays for players who cannot reach them.
 const GAME_HOSTS: &[&str] = &[
     "piston-meta.mojang.com",
     "piston-data.mojang.com",
@@ -509,7 +521,7 @@ const GAME_HOSTS: &[&str] = &[
     "meta.prismlauncher.org",
 ];
 
-/// The forum relay for a game file: the installer asks it after the file's own host
+/// The site relay for a game file: the installer asks it after the file's own host
 /// fails, and checks the bytes against the version manifest either way.
 pub fn game_mirror(raw: &str) -> Option<String> {
     let url = Url::parse(raw).ok()?;
@@ -783,7 +795,7 @@ async fn transfer(
         };
         let status = res.status();
         if status.is_redirection() {
-            let next = res.headers().get(LOCATION).and_then(|v| v.to_str().ok()).and_then(|v| url.join(v).ok());
+            let next = res.headers().get(LOCATION).and_then(|v| v.to_str().ok()).and_then(|v| url.join(&todays(v)).ok());
             match next {
                 Some(next) => url = next,
                 None => return Ok(Transfer::Failed(Stop::new(Kind::Busy, "Пустой адрес загрузки"))),
@@ -859,7 +871,7 @@ async fn transfer(
 fn length(path: &Path) -> u64 {
     std::fs::metadata(path).map_or(0, |m| m.len())
 }
-/// How long a download goes on without one new byte: a router restarts and the forum is
+/// How long a download goes on without one new byte: a router restarts and the site is
 /// updated in less.
 pub const QUIET: Duration = Duration::from_secs(240);
 
@@ -879,11 +891,11 @@ pub async fn download(
         .map_or(true, |u| u.origin().ascii_serialization() != SITE)
         || !sources.iter().all(delivery_url)
     {
-        return Err("Файл не относится к каталогу форума".into());
+        return Err("Файл не относится к каталогу mcDev".into());
     }
     deliver(client, sources, path, artifact, token, cache, meter, delivery_url, QUIET).await
 }
-/// Brings a file of a library the launcher itself needs: from its own host, or through the forum for
+/// Brings a file of a library the launcher itself needs: from its own host, or through the site for
 /// a player who cannot reach that one. The hash is written in the launcher.
 #[cfg(windows)]
 pub async fn library(client: &Client, url: &str, path: &Path, artifact: Artifact<'_>, cache: &Path, meter: Option<&Meter<'_>>) -> Result<(), Stop> {
@@ -958,7 +970,7 @@ async fn deliver(
                     Transfer::Ready => break None,
                     Transfer::Failed(stop) => break Some(stop),
                     Transfer::Wait(delay) if Instant::now() + delay > patience => {
-                        break Some(Stop::new(Kind::Busy, "Форум ещё готовит файл"));
+                        break Some(Stop::new(Kind::Busy, "mcDev ещё готовит файл"));
                     }
                     Transfer::Wait(delay) => tokio::time::sleep(delay).await,
                 }
@@ -1072,10 +1084,10 @@ mod tests {
         assert!(!artifact.verify(&object).unwrap());
     }
     #[test]
-    fn game_files_have_a_forum_relay() {
+    fn game_files_have_a_site_relay() {
         assert_eq!(
             game_mirror("https://piston-data.mojang.com/v1/objects/ab12/client.jar").as_deref(),
-            Some("https://forum-minecraft.ru/api/launcher/upstream?url=https%3A%2F%2Fpiston-data.mojang.com%2Fv1%2Fobjects%2Fab12%2Fclient.jar")
+            Some("https://mcdev.su/api/launcher/upstream?url=https%3A%2F%2Fpiston-data.mojang.com%2Fv1%2Fobjects%2Fab12%2Fclient.jar")
         );
         assert!(game_mirror("https://maven.minecraftforge.net/net/minecraftforge/forge/x.jar").is_some());
         for other in [
@@ -1105,10 +1117,23 @@ mod tests {
         assert!(seen.len() >= 3, "every finished file is shown");
     }
     #[test]
+    fn the_former_address_leads_to_the_one_of_today() {
+        for (named, today) in [
+            ("https://forum-minecraft.ru/api/yggdrasil", "https://mcdev.su/api/yggdrasil"),
+            ("https://forum-minecraft.ru", "https://mcdev.su"),
+            ("https://mcdev.su/a", "https://mcdev.su/a"),
+            ("/launcher/download/x", "/launcher/download/x"),
+            ("https://forum-minecraft.ru.example/a", "https://forum-minecraft.ru.example/a"),
+            ("http://forum-minecraft.ru/a", "http://forum-minecraft.ru/a"),
+        ] {
+            assert_eq!(todays(named), today);
+        }
+    }
+    #[test]
     fn delivery_routes_and_their_order() {
-        let forum = site_url("/api/launcher/releases/p/v/f?member=ab").unwrap();
+        let site = site_url("/api/launcher/releases/p/v/f?member=ab").unwrap();
         let list = sources(
-            forum.clone(),
+            site.clone(),
             &[
                 "https://cdn.modrinth.com/data/p/versions/v/a.jar".into(),
                 "https://evil.example/a.jar".into(),
@@ -1120,21 +1145,23 @@ mod tests {
         assert_eq!(
             shown,
             [
-                "https://forum-minecraft.ru/api/launcher/releases/p/v/f?member=ab",
-                "https://forum-minecraft.ru/api/launcher/releases/p/v/f?member=ab&relay=1",
+                "https://mcdev.su/api/launcher/releases/p/v/f?member=ab",
+                "https://mcdev.su/api/launcher/releases/p/v/f?member=ab&relay=1",
                 "https://cdn.modrinth.com/data/p/versions/v/a.jar",
-                "https://forum-minecraft.ru/api/launcher/upstream?url=https%3A%2F%2Fcdn.modrinth.com%2Fdata%2Fp%2Fversions%2Fv%2Fa.jar",
+                "https://mcdev.su/api/launcher/upstream?url=https%3A%2F%2Fcdn.modrinth.com%2Fdata%2Fp%2Fversions%2Fv%2Fa.jar",
             ]
         );
         assert!(list.iter().all(delivery_url));
-        assert!(!delivery_url(&Url::parse("https://bucket.regru.cloud/file").unwrap()));
+        for other in ["https://bucket.regru.cloud/file", "https://mcdev.su.example/file", "https://mcdev.su:444/file", "http://mcdev.su/file"] {
+            assert!(!delivery_url(&Url::parse(other).unwrap()), "{other}");
+        }
         // A route that failed waits behind the others until it recovers.
         remember(&list[0], false);
         assert_eq!(ranked(&list)[0], &list[1]);
         assert_eq!(ranked(&list).last(), Some(&&list[0]));
         remember(&list[0], true);
         assert_eq!(ranked(&list)[0], &list[0]);
-        // Only the forum may be the first route.
+        // Only the site may be the first route.
         let artifact = Artifact {
             size: 1,
             sha512: "",
@@ -1327,7 +1354,7 @@ mod tests {
         assert_eq!(ask_for(&site).unwrap(), [1, 2]);
         server.join().unwrap();
         let (site, server) = answers(vec![reply("403 Forbidden\r\nContent-Length: 0", b"")]);
-        assert_eq!(ask_for(&site).unwrap_err(), "Для этого файла требуется доступ на форуме".into());
+        assert_eq!(ask_for(&site).unwrap_err(), "Для этого файла требуется доступ на mcDev".into());
         server.join().unwrap();
     }
     #[cfg(windows)]

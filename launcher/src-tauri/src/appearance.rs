@@ -22,10 +22,7 @@ fn allowed_texture(url: &Url) -> bool {
         Some("textures.minecraft.net") => url.path().strip_prefix("/texture/").is_some_and(|id| {
             (32..=64).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_hexdigit())
         }),
-        Some("forum-minecraft.ru") => {
-            url.path().starts_with("/skins/assets/") && !url.path().contains('%')
-        }
-        _ => false,
+        _ => url.origin().ascii_serialization() == net::SITE && url.path().starts_with("/skins/assets/") && !url.path().contains('%'),
     }
 }
 async fn texture(client: &Client, mut url: Url) -> Result<String> {
@@ -41,12 +38,12 @@ async fn texture(client: &Client, mut url: Url) -> Result<String> {
             .map_err(|e| error(e.without_url()))?;
         if res.status().is_redirection() {
             url = url
-                .join(
+                .join(&net::todays(
                     res.headers()
                         .get("location")
                         .and_then(|v| v.to_str().ok())
                         .ok_or("Нет адреса текстуры")?,
-                )
+                ))
                 .map_err(error)?;
             continue;
         }
@@ -86,7 +83,7 @@ pub async fn player_skin(
     let client = &state.http;
     if !skin.is_empty() {
         if !skin.starts_with("/skins/assets/") {
-            return Err("Недопустимый скин форума".into());
+            return Err("Недопустимый скин mcDev".into());
         }
         return Ok(json!({"texture":texture(client,net::site_url(&skin)?).await?, "model":model}));
     }
@@ -157,7 +154,7 @@ pub async fn save_appearance(
     state: State<'_, AppState>,
     choice: Choice,
 ) -> Result<Value> {
-    let token = session(&app)?.ok_or("Подключите аккаунт форума")?;
+    let token = session(&app)?.ok_or("Подключите аккаунт mcDev")?;
     net::json(
         super::post(
             &state,
@@ -271,6 +268,9 @@ pub fn wear(root: &std::path::Path, p: &crate::profiles::Profile, nick: &str, lo
     Ok(())
 }
 
+/// The launcher's own line in the settings of CustomSkinLoader.
+const SOURCE: &str = "mcDev";
+
 fn skin_sheet(look: &GameLook) -> Result<Vec<u8>> {
     let data = if look.texture == "art/guest.png" {
         include_bytes!("../../ui/art/guest.png").to_vec()
@@ -290,6 +290,7 @@ fn skin_sheet(look: &GameLook) -> Result<Vec<u8>> {
 
 // The supported mod reads PNGs by nickname from its local Legacy source. Keep
 // its GameProfile source ahead of ours so signed server profiles and heads win.
+// The folders keep the names of the first launchers: the skins of the players are there.
 pub fn equip(
     root: &std::path::Path,
     p: &crate::profiles::Profile,
@@ -383,12 +384,13 @@ pub fn equip(
     let list = value["loadlist"]
         .as_array_mut()
         .ok_or("Неверная конфигурация CustomSkinLoader")?;
-    list.retain(|v| v["name"] != "forum-minecraft.ru");
+    // The source had the name of the site, and so it has today.
+    list.retain(|v| v["name"] != SOURCE && v["name"] != "forum-minecraft.ru");
     let position = list
         .iter()
         .position(|v| v["type"] == "GameProfile")
         .map_or(0, |i| i + 1);
-    let mut source = json!({"name":"forum-minecraft.ru","type":"Legacy","checkPNG":false,"skin":"ForumSkin/{USERNAME}.png","model":if look.model=="slim" {"slim"} else {"default"}});
+    let mut source = json!({"name":SOURCE,"type":"Legacy","checkPNG":false,"skin":"ForumSkin/{USERNAME}.png","model":if look.model=="slim" {"slim"} else {"default"}});
     if cape.is_some() {
         source["cape"] = json!("ForumCape/{USERNAME}.png");
     }
@@ -442,6 +444,16 @@ mod tests {
             png
         );
         assert!(game.join("mods/CustomSkinLoader-15.1.jar").is_file());
+        // The source of a launcher before 2.1.0 gives its place to the one of today, and the player's own stay.
+        let config = game.join("CustomSkinLoader/CustomSkinLoader.json");
+        let old = json!({"loadlist":[{"name":"GameProfile","type":"GameProfile"},{"name":"forum-minecraft.ru","type":"Legacy","skin":"ForumSkin/{USERNAME}.png"},{"name":"Own","type":"Legacy"}]});
+        std::fs::write(&config, old.to_string()).unwrap();
+        for _ in 0..2 {
+            equip(root.path(), &p, "ForumQA", Some(&look)).unwrap();
+            let now: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+            let names: Vec<&str> = now["loadlist"].as_array().unwrap().iter().filter_map(|v| v["name"].as_str()).collect();
+            assert_eq!(names, ["GameProfile", "mcDev", "Own"]);
+        }
         equip(root.path(), &p, "ForumQA", None).unwrap();
         assert!(!game.join("CustomSkinLoader/ForumSkin/ForumQA.png").exists());
 

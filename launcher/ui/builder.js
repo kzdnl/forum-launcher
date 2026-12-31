@@ -2,7 +2,7 @@
 // The build constructor: what fits a profile's game version and loader, grouped the way
 // players look for mods. One click adds a mod with its required dependencies; the check
 // warns about mods that do the same job or belong to another loader; a finished build
-// goes to the forum as the player's modpack draft, with a pack index the forum checks.
+// goes to the site as the player's modpack draft, with a pack index the site checks.
 (() => {
   const B = { profile: null, tab: "picks", data: null, files: [], items: [], page: 1, more: false, q: "", seq: 0, loading: false, client: null };
   const LOADERS = { fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge", vanilla: "Vanilla" };
@@ -102,7 +102,7 @@
       : c.fits
         ? `<button class="btn small primary" data-builder="client-on">${icon("plus")}Добавить</button>`
         : `<span class="tag">${icon("lock")}${e(games[0])}</span>`;
-    return `<article class="build-row build-pin${on ? " is-in" : ""}${c.fits ? "" : " is-off"}"><span class="build-cover"><img alt="" src="mark.png" width="32" height="32"></span><div class="build-text"><strong>Forum Client <span class="pin-tag">${icon("star")}Закреплено</span></strong><small>${e(note)}</small><small class="build-meta">${icon("sparkles")}Наш мод · ставится вместе с Fabric API</small></div>${action}</article>`;
+    return `<article class="build-row build-pin${on ? " is-in" : ""}${c.fits ? "" : " is-off"}"><span class="build-cover"><img alt="" src="mark.png" width="32" height="32"></span><div class="build-text"><strong>mcDev Client <span class="pin-tag">${icon("star")}Закреплено</span></strong><small>${e(note)}</small><small class="build-meta">${icon("sparkles")}Наш мод · ставится вместе с Fabric API</small></div>${action}</article>`;
   }
   function list() {
     const box = $("#build-list");
@@ -251,7 +251,7 @@
     const p = profile();
     const ready = parts();
     if (!s.user) {
-      dialog("Публикация сборки", `<div class="stack"><p>Сборка публикуется от вашего имени: подключите аккаунт форума.</p><div class="actions">${btn("connect", icon("link") + "Войти через браузер", "primary")}</div></div>`);
+      dialog("Публикация сборки", `<div class="stack"><p>Сборка публикуется от вашего имени: подключите аккаунт mcDev.</p><div class="actions">${btn("connect", icon("link") + "Войти через браузер", "primary")}</div></div>`);
       return;
     }
     // A build that cannot start must not reach the catalog.
@@ -267,7 +267,7 @@
     const left = enabled().filter((f) => FOLDERS.includes(f.folder)).length - ready.length;
     dialog(
       "Публикация сборки",
-      `<form id="build-publish" class="stack"><p class="muted">Сборка станет черновиком на forum-minecraft.ru: добавьте обложку и описание и отправьте на проверку. Форум сверит каждый файл с каталогом.</p>
+      `<form id="build-publish" class="stack"><p class="muted">Сборка станет черновиком на mcDev: добавьте обложку и описание и отправьте на проверку. mcDev сверит каждый файл с каталогом.</p>
       <label>Название<input name="name" required minlength="3" maxlength="100" value="${e(p.name)}"></label>
       <label>Коротко о сборке<textarea name="summary" maxlength="300" rows="3" placeholder="Для кого сборка и чем она хороша"></textarea></label>
       <p class="faint">Войдёт файлов: ${ready.length}${left > 0 ? ` · не из каталога и не войдут: ${left}` : ""} · Minecraft ${e(p.game)} · ${e(LOADERS[p.loader])}</p>
@@ -279,7 +279,7 @@
       const d = Object.fromEntries(new FormData(ev.target));
       const submit = ev.target.querySelector("button:not([type])");
       submit.disabled = true;
-      $("#dialog-status").textContent = "Форум проверяет файлы сборки…";
+      $("#dialog-status").textContent = "mcDev проверяет файлы сборки…";
       try {
         const r = await invoke("forum", {
           method: "POST",
@@ -288,7 +288,7 @@
         });
         dialog(
           "Черновик создан",
-          `<div class="stack"><p>Сборка «${e(d.name)}» сохранена на форуме как черновик: ${Number(r.files)} файлов. Откройте её на сайте, добавьте обложку и описание и отправьте на проверку — после неё сборка появится в каталоге и в лаунчере.</p><div class="actions"><button class="btn primary" data-builder="site" data-path="${e(r.edit)}">${icon("external-link")}Открыть на сайте</button><button class="btn" data-builder="back">К конструктору</button></div></div>`,
+          `<div class="stack"><p>Сборка «${e(d.name)}» сохранена на mcDev как черновик: ${Number(r.files)} файлов. Откройте её на сайте, добавьте обложку и описание и отправьте на проверку — после неё сборка появится в каталоге и в лаунчере.</p><div class="actions"><button class="btn primary" data-builder="site" data-path="${e(r.edit)}">${icon("external-link")}Открыть на сайте</button><button class="btn" data-builder="back">К конструктору</button></div></div>`,
         );
       } catch (err) {
         submit.disabled = false;
@@ -363,9 +363,9 @@
         const p = profile(),
           on = b.dataset.builder === "client-on";
         await job(async () => {
-          showActivity(on ? "Ставим Forum Client и Fabric API…" : "Убираем Forum Client из профиля…");
+          showActivity(on ? "Ставим mcDev Client и Fabric API…" : "Убираем mcDev Client из профиля…");
           await invoke("set_client", { profile: p.id, on });
-          toast(on ? `Forum Client включён в сборке «${p.name}». ${clientKeys()}` : `Forum Client убран из сборки «${p.name}»`);
+          toast(on ? `mcDev Client включён в сборке «${p.name}». ${clientKeys()}` : `mcDev Client убран из сборки «${p.name}»`);
         });
         B.client = await invoke("client_info", { profile: p.id }).catch(() => B.client);
         await refreshFiles().catch(() => {});

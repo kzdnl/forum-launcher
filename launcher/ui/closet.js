@@ -1,9 +1,9 @@
 "use strict";
-// The wardrobe: the shelves of the forum on the right, the player who tries things on on
+// The wardrobe: the shelves of the site on the right, the player who tries things on on
 // the left, and under the player what can be done with the chosen thing: put it on, set it
 // up, buy it. Chests open in a dialog of their own.
 const closet = (() => {
-  // All shelves together: the forum chooses and sends them in portions, for there are too many to hold.
+  // All shelves together: the site chooses and sends them in portions, for there are too many to hold.
   const ALL = { key: "all", title: "Все вещи", shelves: [{ key: "all", title: "Все вещи", icon: "grid" }] };
   const SKINS = { key: "skins", title: "Скины и плащи", shelves: [{ key: "skin", title: "Скины", icon: "shirt" }, { key: "cloak", title: "Плащи каталога", icon: "flag" }] };
   // The two catalogues of pictures, which are found by a description.
@@ -27,7 +27,7 @@ const closet = (() => {
     ["viewed", "По просмотрам"],
     ["fine", "По качеству"],
   ];
-  // What the editor of the forum makes for a shelf.
+  // What the editor of the site makes for a shelf.
   const MAKES = { wings: "wings", halo: "halo", aura: "aura", trail: "trail", swing: "swing", nick: "nick", cape: "cape", hat: "hat", face: "model", back: "model" };
   const LEVELS = { premium: "Премиум", elite: "Элита" };
   const state = { shelf: "all", page: 0, more: false, found: 0, filters: [], loading: false, filter: "", words: "", theme: "", themes: [], order: "", shelves: [], items: [], picked: null, tune: "", colors: [], densities: {}, seq: 0, skins: [], sure: false, paint: null, unfolded: false, trials: null, from: {}, show: 0 };
@@ -153,7 +153,7 @@ const closet = (() => {
     const items = r.items || [];
     for (const x of items) {
       if (x.trying) x.until = Date.now() + Number(x.trial_left) * 1000;
-      // Launchers before graffiti would paint a bare player over the picture, so the forum leaves this to us.
+      // Launchers before graffiti would paint a bare player over the picture, so the site leaves this to us.
       if (x.part === "graffiti") x.live = { part: x.part, id: x.look_id };
       // A car, or the cars of a set: launchers before the garage have no place for them either.
       if (x.garage) x.live = x.garage;
@@ -218,7 +218,7 @@ const closet = (() => {
           : "";
     if (state.more && !state.loading && !trouble) nearEnd.observe(box);
   }
-  /** Narrows what is shown: a shelf is here whole, all of them together the forum sifts. */
+  /** Narrows what is shown: a shelf is here whole, all of them together the site sifts. */
   function sift(wait = 0) {
     clearTimeout(sifting);
     if (!whole()) return grid();
@@ -268,7 +268,7 @@ const closet = (() => {
     } catch (err) {
       if (seq !== state.seq || !here() || quiet) return;
       if (!narrowing) $("#closet-bar").innerHTML = "";
-      // The reason comes from the launcher: no connection, or the words of the forum.
+      // The reason comes from the launcher: no connection, or the words of the site.
       $("#closet-items").innerHTML = `<div class="empty">${art("chest")}<h3>Гардероб не загрузился</h3><p class="muted">${e(String(err?.message || err))}</p>${btn("closet-retry", icon("refresh") + "Повторить")}</div>`;
     }
   }
@@ -347,7 +347,7 @@ const closet = (() => {
 
   // What is not for sale stands behind everything that is, whatever the order.
   const asked = (x) => (x.exclusive || x.club ? -1 : Number(x.price) || 0);
-  // The forum has counted the places in the other orders; a new thing has none yet and waits at the end.
+  // The site has counted the places in the other orders; a new thing has none yet and waits at the end.
   function ordered(list) {
     const by = state.order;
     if (!by) return list;
@@ -364,8 +364,8 @@ const closet = (() => {
   }
   function nothing() {
     if (state.shelf === "works" && !state.items.length)
-      return `<div class="empty">${icon("brush")}<h3>Здесь появятся работы игроков</h3><p class="muted">Соберите свою вещь в редакторе форума: крылья, плащ, шляпу или целую 3D-модель. После проверки её смогут купить другие, а вы получите 70 % цены.</p><button type="button" class="btn primary" data-action="open-editor" data-kind="model">${icon("brush")}Открыть редактор</button></div>`;
-    if (state.filter === "mine" && !s.user) return `<div class="empty">${art("chest")}<h3>Ваши вещи хранятся в аккаунте форума</h3><p class="muted">Привяжите аккаунт, чтобы получать вещи, надевать их и видеть в игре.</p>${btn("go-account", icon("link") + "Привязать аккаунт", "primary")}</div>`;
+      return `<div class="empty">${icon("brush")}<h3>Здесь появятся работы игроков</h3><p class="muted">Соберите свою вещь в редакторе mcDev: крылья, плащ, шляпу или целую 3D-модель. После проверки её смогут купить другие, а вы получите 70 % цены.</p><button type="button" class="btn primary" data-action="open-editor" data-kind="model">${icon("brush")}Открыть редактор</button></div>`;
+    if (state.filter === "mine" && !s.user) return `<div class="empty">${art("chest")}<h3>Ваши вещи хранятся в аккаунте mcDev</h3><p class="muted">Привяжите аккаунт, чтобы получать вещи, надевать их и видеть в игре.</p>${btn("go-account", icon("link") + "Привязать аккаунт", "primary")}</div>`;
     return `<div class="empty">${art("chest")}<p>${state.words ? `По этим словам ${whole() ? "" : "на полке "}ничего нет.` : state.filter === "mine" ? (whole() ? "У вас пока нет своих вещей." : "На этой полке у вас пока ничего нет.") : "Таких вещей на полке пока нет."}</p><button type="button" class="btn" data-closet-filter="">Показать все</button></div>`;
   }
   /** After an action only the words on the cards change: the pictures go on moving. */
@@ -411,7 +411,7 @@ const closet = (() => {
       ? worn.length
         ? ""
         : `<p class="muted">Пока ничего не надето. Нажмите на вещь справа, чтобы примерить её.</p>`
-      : `<p class="muted">Примерять можно и без аккаунта. Привяжите его, чтобы надеть вещи: их увидите вы и другие игроки с Forum Client.</p>${btn("go-account", icon("link") + "Привязать аккаунт", "small primary")}`;
+      : `<p class="muted">Примерять можно и без аккаунта. Привяжите его, чтобы надеть вещи: их увидите вы и другие игроки с mcDev Client.</p>${btn("go-account", icon("link") + "Привязать аккаунт", "small primary")}`;
     return `${title}<ul class="worn-list">${rows.join("")}</ul>${note}`;
   }
   const tunable = (w) => !!(w?.tunes?.length || w?.effect || w?.dyes || w?.styles);
@@ -434,7 +434,7 @@ const closet = (() => {
         notes.push("Плащи каталога носят с подпиской. Примерить можно любой.");
         buttons.push(btn("open-premium", `Оформить Премиум${since("premium")}`, "gold"));
       }
-      if (x.living) notes.push("Рисунок движется. Это видят игроки с Forum Client.");
+      if (x.living) notes.push("Рисунок движется. Это видят игроки с mcDev Client.");
     } else if (have(x)) {
       const row = dresser.now().worn.find((w) => w.slot === (x.part || x.kind));
       if (x.looks) notes.push(`${icon("sparkles")}<span>В игре нажмите правый Shift, найдите функцию и выберите вид.</span>`);
@@ -487,7 +487,7 @@ const closet = (() => {
   }
 
   /* ——— Trials ——— */
-  // A thing can be worn in the game for a while before it is bought. The forum counts the
+  // A thing can be worn in the game for a while before it is bought. The site counts the
   // time and gives the former thing back; here the minutes run down wherever it is shown.
   const since = (level) => (state.from[level] ? ` — от\u00a0${String(state.from[level]).replace(/ /g, "\u00a0")}` : "");
   const clock = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
@@ -521,7 +521,7 @@ const closet = (() => {
       node.textContent = clock(secs);
       if (secs) continue;
       clearInterval(ticker);
-      // The forum gives the former thing back within the same second.
+      // The site gives the former thing back within the same second.
       setTimeout(() => over(Number(node.dataset.trial)), 1200);
       return;
     }
@@ -1063,7 +1063,7 @@ const closet = (() => {
   }
   window.listLooks = (q) => search(q);
 
-  // The panel follows what the forum answers, except under a slider being moved.
+  // The panel follows what the site answers, except under a slider being moved.
   document.addEventListener("dressed", () => {
     if (s.tab === "wardrobe" && !state.tune && !state.sure) panel();
     ticking();

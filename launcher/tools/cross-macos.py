@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile Forum Launcher for macOS on Linux or Windows: both processors and the tests.
+"""Compile mcLauncher for macOS on Linux or Windows: both processors and the tests.
 
 Nothing of Apple's SDK is taken. The few C files are compiled by zig, which brings the open headers
 of Darwin, and linked by the linker of Rust. The launcher asks the frameworks of macOS for the names
@@ -100,7 +100,7 @@ def link(args):
     words += ["-no_fixup_chains", "--error-limit=0"]
     answers = Path(words[words.index("-o") + 1] + ".link")
     answers.write_text("\n".join(f'"{w}"' for w in words), encoding="utf-8")
-    code = subprocess.call([os.environ["FORUM_LLD"], "-flavor", "darwin", f"@{answers}"])
+    code = subprocess.call([os.environ["MCDEV_LLD"], "-flavor", "darwin", f"@{answers}"])
     answers.unlink()
     return code
 
@@ -126,20 +126,20 @@ def build(out, processors, tests, debug):
         triple = PROCESSORS[name] + "-apple-darwin"
         mark = triple.replace("-", "_")
         env = os.environ | {
-            "CARGO_TARGET_DIR": str(target), "SDKROOT": str(work / "sdk"), "MACOSX_DEPLOYMENT_TARGET": OLDEST, "FORUM_LLD": str(lld), "ZIG": zig(),
+            "CARGO_TARGET_DIR": str(target), "SDKROOT": str(work / "sdk"), "MACOSX_DEPLOYMENT_TARGET": OLDEST, "MCDEV_LLD": str(lld), "ZIG": zig(),
             f"CC_{mark}": str(tools["cc"]), f"CXX_{mark}": str(tools["cc"]), f"AR_{mark}": str(tools["ar"]),
             f"CARGO_TARGET_{mark.upper()}_LINKER": str(tools["ld"]), f"CARGO_TARGET_{mark.upper()}_RUSTFLAGS": "-Clinker-flavor=ld64.lld",
         }
         common = ["--locked", "--target", triple]
         subprocess.run(["cargo", "build", *common, "--bins", "--features", "custom-protocol", *([] if debug else ["--release"])], cwd=CRATE, env=env, check=True)
-        shutil.copy2(target / triple / ("debug" if debug else "release") / "forum-launcher", out / f"forum-launcher-{name}")
+        shutil.copy2(target / triple / ("debug" if debug else "release") / "mclauncher", out / f"mclauncher-{name}")
         if tests:
             # The answer is read, so it comes without colours, which GitHub's machines ask for.
             plain = env | {"CARGO_TERM_COLOR": "never"}
             said = subprocess.run(["cargo", "test", *common, "--lib", "--no-run"], cwd=CRATE, env=plain, check=True, stderr=subprocess.PIPE, text=True, encoding="utf-8").stderr
             print(said, file=sys.stderr)
             program = re.findall(r"Executable .*\((.+)\)", said)[-1]
-            shutil.copy2(CRATE / program, out / f"forum-launcher-tests-{name}")
+            shutil.copy2(CRATE / program, out / f"mclauncher-tests-{name}")
     print("\n".join(f"{p.stat().st_size:>12}  {p}" for p in sorted(out.iterdir())))
 
 

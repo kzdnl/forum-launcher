@@ -72,7 +72,7 @@ object TypedText {
 /**
  * The keyboard of the phone for a game that knows only that of a computer. The player types in a
  * line of Android over the game, with all it can do: hints, swipes, voice, the clipboard. Each
- * change reaches the game at once: Forum Client puts the whole text into the field that is chosen,
+ * change reaches the game at once: mcDev Client puts the whole text into the field that is chosen,
  * and a game without it hears backspaces and letters.
  */
 @SuppressLint("ViewConstructor")
@@ -86,15 +86,15 @@ class GameKeyboard(private val activity: Activity, private val scene: FrameLayou
         fun typing(on: Boolean)
         /** Moves the picture up by so many pixels. */
         fun lift(by: Float)
-        /** The menu of Forum Client is open: it needs none of the launcher's buttons. */
+        /** The menu of mcDev Client is open: it needs none of the launcher's buttons. */
         fun own(on: Boolean)
         /** How much of the screen's points the game wants to be drawn in, in percent; anything else leaves it to the launcher. */
         fun picture(percent: Int)
         /** The screen, for the settings of the game: its width and height. */
         val screen: Pair<Int, Int>
-        /** All that Forum Client can be asked for without a key; nothing once it has gone. */
+        /** All that mcDev Client can be asked for without a key; nothing once it has gone. */
         fun acts(all: List<ClientAct>)
-        /** Forum Client asks for a button of one of its things, or to take it away. */
+        /** mcDev Client asks for a button of one of its things, or to take it away. */
         fun pin(id: String, on: Boolean)
         /** Its things that have a button on the screen. */
         val pins: List<String>
@@ -312,7 +312,7 @@ class GameKeyboard(private val activity: Activity, private val scene: FrameLayou
         if (open) return close()
         if (!game.grabbed) return show(field?.kind.orEmpty())
         game.press(Keys.T)
-        // Forum Client tells when the chat is there; without it the keyboard only gives it time to open.
+        // mcDev Client tells when the chat is there; without it the keyboard only gives it time to open.
         scene.postDelayed({ if (!open && !game.grabbed) show("chat") }, if (tells) 700 else 250)
     }
 

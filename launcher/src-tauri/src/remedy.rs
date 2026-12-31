@@ -221,7 +221,7 @@ impl Jar {
         self.file == name || install::optifine(&self.file, name) || self.about.ids.iter().any(|id| plain(id) == plain(name)) || self.about.names.iter().any(|title| plain(&title.replace(' ', "_")) == plain(name))
     }
     fn ours(&self) -> bool {
-        self.about.ids.iter().any(|id| matches!(id.as_str(), "customskinloader" | "forumclient"))
+        self.about.ids.iter().any(|id| matches!(id.as_str(), "customskinloader" | "mcdevclient" | "forumclient"))
     }
     fn title(&self) -> String {
         self.about.names.first().cloned().unwrap_or_else(|| self.file.trim_end_matches(".jar").to_owned())
@@ -284,7 +284,7 @@ pub fn behind(dir: &Path, log: &str) -> Vec<String> {
     ids
 }
 
-/// The same crash with the mod that stands behind it, for the player and for the forum: a fall that
+/// The same crash with the mod that stands behind it, for the player and for the site: a fall that
 /// names nobody has gone through somebody's code, and one that names a mod may tell what is wrong with it.
 pub fn named(dir: &Path, crash: Crash, log: &str) -> Crash {
     let ids = match &crash {
@@ -369,7 +369,7 @@ pub fn switch_off(dir: &Path, p: &Profile, named: &[(String, String)], guess: bo
 }
 
 /// Whether the loader stops only on mods that were switched off once for this and that the player
-/// has switched on again. They have been told why the game does not start: no fault for the forum.
+/// has switched on again. They have been told why the game does not start: no fault for the site.
 pub fn insisted(dir: &Path, crash: &Crash) -> bool {
     let named: Vec<&String> = match crash {
         Crash::WrongMods(list) | Crash::MissingMods(list) => list.iter().map(|c| &c.by).collect(),
@@ -431,7 +431,7 @@ pub async fn go_back(progress: &Progress, client: &Client, root: &Path, p: &Prof
     Some(said)
 }
 
-/// What the forum knows of a fault whose cause has been found: words of the log and what helps. It
+/// What the site knows of a fault whose cause has been found: words of the log and what helps. It
 /// reaches every launcher without a release of it, and may only do what is listed here.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Rule {
@@ -472,10 +472,10 @@ impl Rule {
     }
 }
 
-/// The rules of the forum that fit this crash; none when it does not answer.
+/// The rules of the site that fit this crash; none when it does not answer.
 pub async fn rules(progress: &Progress, client: &Client, p: &Profile, log: &str, token: Option<&str>) -> Vec<Rule> {
     let Ok(ask) = net::site_url("/api/launcher/remedies") else { return Vec::new() };
-    // The repair goes on without the forum.
+    // The repair goes on without the site.
     let asked = tokio::time::timeout(Duration::from_secs(8), net::patient::<Vec<Rule>>(progress, client, &[ask], token)).await;
     let all = asked.ok().and_then(|all| all.ok()).unwrap_or_default();
     all.into_iter().filter(|rule| rule.fits(p, log)).collect()
@@ -707,7 +707,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rule_of_the_forum_fits_its_own_crash_only() {
+    fn a_rule_of_the_site_fits_its_own_crash_only() {
         let rule: Rule = serde_json::from_str(r#"{"log":["no fabric renderer found"],"loaders":["fabric"],"bring":["indium"],"config":["../options.txt","a.json"]}"#).unwrap();
         let home = tempfile::tempdir().unwrap();
         let p = build(home.path());

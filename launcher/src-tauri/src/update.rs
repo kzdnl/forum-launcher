@@ -1,7 +1,7 @@
 //! The launcher's own updates. The interface asks at start and every six hours whether
-//! the forum has a newer release for this system, and the player starts the update from
-//! its card. The package streams from the forum, resumes after a restart and must match the
-//! size and SHA-256 the forum lists before anything is replaced. Windows and macOS swap the
+//! the site has a newer release for this system, and the player starts the update from
+//! its card. The package streams from the site, resumes after a restart and must match the
+//! size and SHA-256 the site lists before anything is replaced. Windows and macOS swap the
 //! program beside itself and start again; Linux gives the package to its own installer, and Android
 //! opens its, which keeps the app's data because every release is signed with one key.
 
@@ -15,15 +15,16 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// The package the forum lists for this system.
+/// The package the site lists for this system. A launcher before 2.1.0 asks for «Forum-Launcher-…»,
+/// and the site goes on giving it that, see internal/app/launcher_former.go.
 const PACKAGE: &str = if cfg!(windows) {
-    "Forum-Launcher-Windows-x64.zip"
+    "mcLauncher-Windows-x64.zip"
 } else if cfg!(target_os = "macos") {
-    "Forum-Launcher-macOS.dmg"
+    "mcLauncher-macOS.dmg"
 } else if cfg!(target_os = "linux") {
-    "forum-launcher-amd64.deb"
+    "mclauncher-amd64.deb"
 } else {
-    "Forum-Launcher-Android.apk"
+    "mcLauncher-Android.apk"
 };
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -63,7 +64,7 @@ pub fn newer(have: &str, other: &str) -> bool {
 
 impl Release {
     /// A release this launcher may install: later than itself, the package of this
-    /// system, from the forum's own download link, with a hash and a sane size.
+    /// system, from the site's own download link, with a hash and a sane size.
     fn usable(&self, running: &str) -> bool {
         self.newer
             && newer(running, &self.version)
@@ -80,7 +81,7 @@ impl Release {
     }
 }
 
-/// The release of the forum later than `have`, for this system.
+/// The release of the site later than `have`, for this system.
 async fn latest(http: &reqwest::Client, have: &str) -> Result<Option<Release>> {
     let mut url = net::site_url("/api/launcher/update")?;
     url.query_pairs_mut()
@@ -96,7 +97,7 @@ async fn latest(http: &reqwest::Client, have: &str) -> Result<Option<Release>> {
     Ok(Some(release))
 }
 
-/// The running version and the newer release, if the forum has one. A failed check
+/// The running version and the newer release, if the site has one. A failed check
 /// still names the running version, with the reason next to it.
 #[tauri::command]
 pub async fn check_update(state: State<'_, AppState>) -> Result<Value> {
@@ -145,7 +146,7 @@ async fn renew(app: &AppHandle, state: &AppState) -> std::result::Result<String,
             }
         }
         let going = crate::faults::Note::new("update", "", "");
-        let busy = std::sync::Arc::new(crate::background::Busy::start(app, "Обновление Forum Launcher").waited(app, going));
+        let busy = std::sync::Arc::new(crate::background::Busy::start(app, "Обновление mcLauncher").waited(app, going));
         let shown = busy.clone();
         let events = app.clone();
         let progress = move |report: net::Report| {
@@ -154,7 +155,7 @@ async fn renew(app: &AppHandle, state: &AppState) -> std::result::Result<String,
         };
         let meter = net::Meter::new(
             &progress,
-            format!("Загрузка Forum Launcher {}", release.version),
+            format!("Загрузка mcLauncher {}", release.version),
             release.size,
             1,
         );
@@ -176,25 +177,28 @@ async fn renew(app: &AppHandle, state: &AppState) -> std::result::Result<String,
     Ok(done.await.map_err(error)??)
 }
 
-/// The newest program of the forum, unpacked into `aside`, and its version; none when nothing is
+/// The newest program of the site, unpacked into `aside`, and its version; none when nothing is
 /// later than `have`. What stands beside the program goes into `home` at once. The installer asks for it: its file stays the same from release to release
 /// (a file that does not change is known to Windows and to antiviruses), and what it puts in
-/// place has to be new. What it reads of the forum and of the archive may therefore never change.
+/// place has to be new. What it reads of the site and of the archive may therefore never change.
 #[cfg(windows)]
 pub async fn newest(http: &reqwest::Client, aside: &Path, home: &Path, have: &str, said: &net::Progress) -> Result<Option<(PathBuf, String)>, net::Stop> {
     let asked = tokio::time::timeout(std::time::Duration::from_secs(20), latest(http, have)).await;
-    let Some(release) = asked.map_err(|_| "Форум не ответил")?? else { return Ok(None) };
+    let Some(release) = asked.map_err(|_| "mcDev не ответил")?? else { return Ok(None) };
     let zip = aside.join(PACKAGE);
     let meter = net::Meter::new(said, format!("Скачиваю версию {}", release.version), release.size, 1);
     net::download(http, &net::sources(net::site_url(&release.path)?, &[]), &zip, release.artifact(), None, aside, Some(&meter)).await?;
     Ok(Some((unpack_beside(&zip, aside, home)?, release.version)))
 }
 
+#[cfg(any(windows, test))]
+const PROGRAM: &str = "mcLauncher.exe";
+
 /// Unpacks a release for a folder that may have nothing yet: the program waits in `aside`, and what
 /// stands beside it goes into `home`.
 #[cfg(any(windows, test))]
 fn unpack_beside(zip: &Path, aside: &Path, home: &Path) -> Result<PathBuf> {
-    let program = aside.join("forum-launcher.exe");
+    let program = aside.join(PROGRAM);
     fs::create_dir_all(home).map_err(error)?;
     // The licences of the archive go only where they are kept already.
     let licence = home.join("LICENSE");
@@ -212,11 +216,11 @@ pub fn tidy(app: &AppHandle) {
     if let Ok(exe) = tauri::process::current_binary(&app.env()) {
         // The old program may still be closing for a moment after the new one starts.
         std::thread::spawn(move || {
+            let _ = fs::remove_file(exe.with_extension("exe.new"));
+            let mut old = vec![exe.with_extension("exe.old"), exe.with_file_name(crate::former::PORTABLE).with_extension("exe.old")];
             for _ in 0..20 {
-                let old = exe.with_extension("exe.old");
-                let fresh = exe.with_extension("exe.new");
-                let _ = fs::remove_file(&fresh);
-                if !old.exists() || fs::remove_file(&old).is_ok() {
+                old.retain(|old| old.exists() && fs::remove_file(old).is_err());
+                if old.is_empty() {
                     return;
                 }
                 std::thread::sleep(std::time::Duration::from_secs(1));
@@ -226,6 +230,7 @@ pub fn tidy(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     if let Some(home) = tauri::process::current_binary(&app.env()).ok().as_deref().and_then(bundle) {
         let _ = fs::remove_dir_all(home.with_extension("app.old"));
+        crate::former::settle(home);
     }
     let Ok(dir) = app.path().app_cache_dir().map(|d| d.join("updates")) else {
         return;
@@ -256,7 +261,7 @@ fn install(app: &AppHandle, file: &Path, release: &Release) -> Result<String> {
             error(e)
         })
     };
-    let done = Ok(format!("Forum Launcher {} установлен, перезапуск…", release.version));
+    let done = Ok(format!("mcLauncher {} установлен, перезапуск…", release.version));
     let Err(why) = swapped() else {
         app.request_restart();
         return done;
@@ -304,14 +309,14 @@ fn unpack_windows(zip: &Path, dir: &Path, fresh: &Path) -> Result<()> {
         let Some(name) = entry.enclosed_name() else {
             return Err("Архив обновления повреждён".into());
         };
-        let Ok(rest) = name.strip_prefix("Forum-Launcher") else {
+        let Ok(rest) = name.strip_prefix("mcLauncher") else {
             continue;
         };
         total += entry.size();
         if total > 512 * 1024 * 1024 {
             return Err("Архив обновления слишком велик".into());
         }
-        let target = if rest == Path::new("Forum Launcher.exe") {
+        let target = if rest == Path::new(PROGRAM) {
             program = true;
             fresh.to_path_buf()
         } else if rest == Path::new(crate::desktop::WEBVIEW_LOADER) {
@@ -363,7 +368,7 @@ fn install(app: &AppHandle, file: &Path, release: &Release) -> Result<String> {
             .map_err(error)?;
         if status.success() {
             app.request_restart();
-            return Ok(format!("Forum Launcher {} установлен, перезапуск…", release.version));
+            return Ok(format!("mcLauncher {} установлен, перезапуск…", release.version));
         }
     }
     if let Some(dir) = file.parent() {
@@ -376,9 +381,9 @@ fn install(app: &AppHandle, file: &Path, release: &Release) -> Result<String> {
     ))
 }
 
-/// The package «Forum Launcher.app» a program runs from.
+/// The package «mcLauncher.app» a program runs from.
 #[cfg(target_os = "macos")]
-fn bundle(exe: &Path) -> Option<&Path> {
+pub fn bundle(exe: &Path) -> Option<&Path> {
     exe.ancestors().find(|dir| dir.extension().is_some_and(|kind| kind == "app"))
 }
 
@@ -392,12 +397,12 @@ fn install(app: &AppHandle, file: &Path, release: &Release) -> Result<String> {
         // A program that was opened right after its download runs from a hidden place that nobody may
         // write to, until the player moves it to the applications.
         Some(home) if !home.to_string_lossy().contains("/AppTranslocation/") && !home.starts_with("/Volumes") => replace(file, home),
-        _ => Err("Forum Launcher запущен не из «Программ»".into()),
+        _ => Err("mcLauncher запущен не из «Программ»".into()),
     };
     match done {
         Ok(()) => {
             app.request_restart();
-            Ok(format!("Forum Launcher {} установлен, перезапуск…", release.version))
+            Ok(format!("mcLauncher {} установлен, перезапуск…", release.version))
         }
         Err(e) => {
             app.opener().open_path(file.to_string_lossy(), None::<&str>).map_err(error)?;
@@ -420,7 +425,7 @@ fn replace(image: &Path, home: &Path) -> Result<()> {
     let (at, fresh, old) = (mount.path().as_os_str(), home.with_extension("app.new"), home.with_extension("app.old"));
     run("/usr/bin/hdiutil", &["attach".as_ref(), "-nobrowse".as_ref(), "-readonly".as_ref(), "-noautoopen".as_ref(), "-mountpoint".as_ref(), at, image.as_os_str()])?;
     let _ = fs::remove_dir_all(&fresh);
-    let copied = run("/usr/bin/ditto", &[mount.path().join("Forum Launcher.app").as_os_str(), fresh.as_os_str()])
+    let copied = run("/usr/bin/ditto", &[mount.path().join("mcLauncher.app").as_os_str(), fresh.as_os_str()])
         .and_then(|()| run("/usr/bin/codesign", &["--verify".as_ref(), "--deep".as_ref(), "--strict".as_ref(), fresh.as_os_str()]));
     let _ = run("/usr/bin/hdiutil", &["detach".as_ref(), "-force".as_ref(), at]);
     if let Err(e) = copied {
@@ -440,9 +445,9 @@ fn replace(image: &Path, home: &Path) -> Result<()> {
 fn install(app: &AppHandle, file: &Path, release: &Release) -> Result<String> {
     let reply = crate::mobile(app, "installUpdate", json!({ "path": file }))?;
     if reply["permission"].as_bool() == Some(true) {
-        return Ok("Разрешите Forum Launcher устанавливать приложения и нажмите «Обновить» ещё раз".into());
+        return Ok("Разрешите mcLauncher устанавливать приложения и нажмите «Обновить» ещё раз".into());
     }
-    Ok(format!("Открыта установка Forum Launcher {}", release.version))
+    Ok(format!("Открыта установка mcLauncher {}", release.version))
 }
 
 #[cfg(test)]
@@ -463,7 +468,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_later_package_of_this_system_from_the_forum_is_usable() {
+    fn only_a_later_package_of_this_system_from_the_site_is_usable() {
         let good = Release {
             version: "9.0.0".into(),
             newer: true,
@@ -500,13 +505,13 @@ mod tests {
             let mut w = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
             let opts = zip::write::SimpleFileOptions::default();
             for (name, body) in [
-                ("Forum-Launcher/Forum Launcher.exe", "new program"),
-                ("Forum-Launcher/LICENSE", "license"),
-                ("Forum-Launcher/licenses/zalith.txt", "zalith"),
-                ("Forum-Launcher/WebView2Loader.dll", "loader"),
-                ("Forum-Launcher/untrusted.dll", "ignored"),
-                ("Forum-Launcher/other.txt", "ignored"),
-                ("elsewhere/Forum Launcher.exe", "ignored"),
+                ("mcLauncher/mcLauncher.exe", "new program"),
+                ("mcLauncher/LICENSE", "license"),
+                ("mcLauncher/licenses/zalith.txt", "zalith"),
+                ("mcLauncher/WebView2Loader.dll", "loader"),
+                ("mcLauncher/untrusted.dll", "ignored"),
+                ("mcLauncher/other.txt", "ignored"),
+                ("elsewhere/mcLauncher.exe", "ignored"),
             ] {
                 w.start_file(name, opts).unwrap();
                 w.write_all(body.as_bytes()).unwrap();
@@ -516,7 +521,7 @@ mod tests {
         let install = dir.path().join("app");
         fs::create_dir_all(&install).unwrap();
         fs::write(install.join("LICENSE"), "old").unwrap();
-        let fresh = install.join("Forum Launcher.exe.new");
+        let fresh = install.join("mcLauncher.exe.new");
         unpack_windows(&zip_path, &install, &fresh).unwrap();
         assert_eq!(fs::read_to_string(&fresh).unwrap(), "new program");
         assert_eq!(fs::read_to_string(install.join("LICENSE")).unwrap(), "license");
@@ -531,17 +536,17 @@ mod tests {
         assert!(!install.join("LICENSE").exists());
 
         // Into a folder that has nothing yet the whole release goes, and its program waits aside.
-        let (aside, home) = (dir.path().join("aside"), dir.path().join("Программы").join("Forum Launcher"));
+        let (aside, home) = (dir.path().join("aside"), dir.path().join("Программы").join("mcLauncher"));
         fs::create_dir_all(&aside).unwrap();
         let program = unpack_beside(&zip_path, &aside, &home).unwrap();
         assert_eq!((fs::read_to_string(program).unwrap().as_str(), fs::read_to_string(home.join("LICENSE")).unwrap().as_str()), ("new program", "license"));
-        assert!(home.join("licenses/zalith.txt").is_file() && home.join("WebView2Loader.dll").is_file() && !home.join("Forum Launcher.exe").exists());
+        assert!(home.join("licenses/zalith.txt").is_file() && home.join("WebView2Loader.dll").is_file() && !home.join("mcLauncher.exe").exists());
 
         // An archive without the program changes nothing that runs.
         let empty = dir.path().join("empty.zip");
         {
             let mut w = zip::ZipWriter::new(fs::File::create(&empty).unwrap());
-            w.start_file("Forum-Launcher/README.md", zip::write::SimpleFileOptions::default()).unwrap();
+            w.start_file("mcLauncher/README.md", zip::write::SimpleFileOptions::default()).unwrap();
             w.write_all(b"readme").unwrap();
             w.finish().unwrap();
         }
@@ -549,20 +554,20 @@ mod tests {
     }
 
     /// Takes the place of an older program with the one of a real image:
-    ///   FORUM_IMAGE=out/Forum-Launcher-macOS.dmg cargo test --lib an_image_takes -- --ignored
+    ///   MCDEV_IMAGE=out/mcLauncher-macOS.dmg cargo test --lib an_image_takes -- --ignored
     #[cfg(target_os = "macos")]
     #[test]
     #[ignore]
     fn an_image_takes_the_place_of_the_program() {
-        let image = PathBuf::from(std::env::var_os("FORUM_IMAGE").unwrap());
+        let image = PathBuf::from(std::env::var_os("MCDEV_IMAGE").unwrap());
         let apps = tempfile::tempdir().unwrap();
-        let home = apps.path().join("Forum Launcher.app");
+        let home = apps.path().join("mcLauncher.app");
         fs::create_dir_all(home.join("Contents/MacOS")).unwrap();
-        fs::write(home.join("Contents/MacOS/forum-launcher"), b"old").unwrap();
-        assert_eq!(bundle(&home.join("Contents/MacOS/forum-launcher")), Some(home.as_path()));
+        fs::write(home.join("Contents/MacOS/mclauncher"), b"old").unwrap();
+        assert_eq!(bundle(&home.join("Contents/MacOS/mclauncher")), Some(home.as_path()));
         replace(&image, &home).unwrap();
-        assert!(fs::metadata(home.join("Contents/MacOS/forum-launcher")).unwrap().len() > 1 << 20);
-        assert_eq!(fs::read(home.with_extension("app.old").join("Contents/MacOS/forum-launcher")).unwrap(), b"old");
+        assert!(fs::metadata(home.join("Contents/MacOS/mclauncher")).unwrap().len() > 1 << 20);
+        assert_eq!(fs::read(home.with_extension("app.old").join("Contents/MacOS/mclauncher")).unwrap(), b"old");
         assert!(!home.with_extension("app.new").exists());
         // What is no image leaves the program as it was.
         assert!(replace(&home.join("Contents/Info.plist"), &home).is_err());

@@ -614,7 +614,7 @@
       }
       if (part.kind === 'card') {
         const face = part.face && part.nick ? this.sources.face(part.nick, () => this.onChange?.()).image : null;
-        const m = this.keep(part.id, JSON.stringify([part.title, part.text, part.link, part.face, part.nick, !!face, part.shape, part.tone, big, z, plan.w, plan.h]), () => ({ canvas: draw.card(part, plan, big, z, { face }) }));
+        const m = this.keep(part.id, JSON.stringify([part.title, part.text, part.link, part.face, part.nick, !!face, part.shape, part.logo, part.tone, big, z, plan.w, plan.h]), () => ({ canvas: draw.card(part, plan, big, z, { face }) }));
         return { texture: g.texture(part.id, m.canvas), w: m.canvas.width / at, h: m.canvas.height / at, fixed: true };
       }
       if (part.kind === 'sticker') {

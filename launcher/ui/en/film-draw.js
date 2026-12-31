@@ -276,7 +276,13 @@
     server: ['Server', { title: 'Our server', text: '', tone: '#ffc933' }],
     channel: ['Subscription', { title: 'Subscribe', text: '', face: true, tone: '#ff5a6e' }],
     line: ['Stripe', { title: '', text: '', shape: 'line', tone: '#46abff' }],
+    mcdev: ['mcDev', { title: '', text: 'mcdev.su', logo: true, tone: '#0068ff' }],
   };
+  // The word of the logo in a field of 600 by 126, as the site has it: the letters and the bar of the d.
+  const LOGO = [
+    'M79.1 42.4C87.3 34.2 95.1 29.2 107.3 29.2C115.4 29.2 124.1 32.6 129.7 38.5C134.6 43.6 139.5 54.5 139.5 60.8V125.9H108.1V64.9C108.1 60.3 103.8 55.7 97.8 55.7C94.2 55.7 91.4 56.5 88.9 59.3C87.2 61.2 85.1 66.9 85.1 68.2V125.9H54.7V67.3C54.7 61.2 50.6 55.7 44.3 55.7C36.3 55.7 31.3 63 31.3 68.9V125.9H0V31.9H22.1L26.3 41.6C34.3 34 41.9 29.2 53.2 29.2C64.1 29.2 72.6 34.1 79.1 42.4zM255.3 69.3H224.4C220.5 61.7 215.8 57.1 206.6 57.1C194.9 57.1 187.8 66.3 187.8 77.6C187.8 88.8 195.3 97.9 206.8 97.9C215.9 97.9 221.3 92.4 224.6 84.7H255.6C252.2 98 249.4 106 238.3 115.3C229.7 122.3 217.6 125.9 206.5 125.9C178 125.9 156.5 106 156.5 76.9C156.5 48.2 178.7 29.1 206.7 29.1C217.9 29.1 229.6 32.4 238.3 39.5C249.2 48.2 251.9 56.6 255.3 69.3zM493.8 84.9H426C428.9 94.5 433.1 100.8 444.4 100.8C452.3 100.8 456.7 98 461.2 92.1H492.5C484.1 113.6 468.2 125.9 444.6 125.9C416.8 125.9 395.2 105.3 395.2 77.2C395.2 48.7 416.8 29 445.1 29C473 29 494.1 48.6 494.1 77.1C494.1 79.9 493.9 82.2 493.8 84.9zM426.2 67.5H463.5C459.3 58.3 455.5 53.7 444.5 53.7C433.6 53.7 430.3 58.9 426.2 67.5zM498.1 31.9H532.5L549.6 85.8L566.6 31.9H600L563.4 125.9H535.2L498.1 31.9zM321.6 125.9A50.4 50.4 0 1 1 367.3 54.2z',
+    'M373.4 0H406.1L356.4 125.9H321.2z',
+  ];
   const shade = (hex, k) => `#${[1, 3, 5].map(i => Math.round(Math.min(255, Math.max(0, parseInt(hex.slice(i, i + 2), 16) * (k < 1 ? k : 1) + (k > 1 ? (255 - parseInt(hex.slice(i, i + 2), 16)) * (k - 1) : 0)))).toString(16).padStart(2, '0')).join('')}`;
   /** Draws a banner: a plate of the game with a face, two lines and a code to scan. `pics` are the pictures it may need. */
   function card(part, film, size = 1, zoom = 1, pics = {}) {
@@ -293,7 +299,8 @@
         if (w <= room || em < usual / 2) return { words, font: g0.font, w: Math.min(w, room), em };
       }
     };
-    const title = part.title ? fitted(part.title, line ? little * 1.25 : big) : null, under = part.text ? fitted(part.text, line ? little * 1.25 : little * 1.2) : null;
+    const logo = em => ({ logo: true, w: Math.min(em * 600 / 126, room), em: Math.min(em, room * 126 / 600) });
+    const title = part.logo ? logo(line ? little : big) : part.title ? fitted(part.title, line ? little * 1.25 : big) : null, under = part.text ? fitted(part.text, line ? little * 1.25 : little * 1.2) : null;
     const words = line ? (title?.w || 0) + (under ? under.w + (title ? gap : 0) : 0) : Math.max(title?.w || 0, under?.w || 0);
     const w = Math.ceil(pad * 2 + (face && face + gap) + words + (square && square + gap)), h = Math.ceil(line ? little * 1.25 + pad * 1.2 : Math.max(face, square, (title ? big : 0) + (under ? little * 1.2 + gap * 0.6 : 0)) + pad * 2);
     const canvas = canvasOf((w + 2 * u) * zoom, (h + 2 * u) * zoom), g = canvas.getContext('2d');
@@ -325,6 +332,20 @@
     }
     g.textBaseline = 'middle';
     const write = (t, tx, ty, c) => {
+      if (t.logo) {
+        const k = t.em / 126;
+        for (const [off, colours] of [[t.em / 10, ['rgba(0,0,0,.6)', 'rgba(0,0,0,.6)']], [0, ['#ffffff', '#0068ff']]]) {
+          LOGO.forEach((d, i) => {
+            g.save();
+            g.translate(tx + off, ty - t.em / 2 + off);
+            g.scale(k, k);
+            g.fillStyle = colours[i];
+            g.fill(new Path2D(d));
+            g.restore();
+          });
+        }
+        return;
+      }
       g.font = t.font;
       g.fillStyle = 'rgba(0,0,0,.6)';
       g.fillText(t.words, tx + t.em / 8, ty + t.em / 8, room);
@@ -350,6 +371,7 @@
 
   // Pictures of a film that lie in the launcher itself.
   const STICKERS = {
+    mcdev: 'mcDev',
     diamond_sword: 'Diamond Sword', netherite_sword: 'Netherite Sword', mace: 'Mace', trident: 'Trident', bow: 'Bow', totem_of_undying: 'Totem', enchanted_golden_apple: 'Enchanted Golden Apple', golden_apple: 'Golden Apple',
     ender_pearl: 'Ender Pearl', ender_eye: 'Eye of Ender', wind_charge: 'Wind Charge', tnt: 'TNT', firework_rocket: 'Firework Rocket', netherite_helmet: 'Netherite Helmet', golden_helmet: 'Golden Helmet', elytra: 'Elytra',
     diamond: 'Diamond', emerald: 'Emerald', nether_star: 'Nether Star', heart_of_the_sea: 'Heart of the Sea', amethyst_shard: 'Amethyst Shard', dragon_egg: 'Dragon Egg', creeper_head: 'Creeper Head', skeleton_skull: 'Skull',

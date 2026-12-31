@@ -40,14 +40,16 @@ for path in "${paths[@]}"; do
 done
 version=$(git show "$revision:launcher/src-tauri/tauri.conf.json" | sed -n 's/^ *"version": *"\([0-9.]*\)".*/\1/p' | head -n 1)
 readme=$(git hash-object -w --stdin <<TEXT
-# Forum Launcher
+# mcLauncher
 
-Minecraft-лаунчер [forum-minecraft.ru](https://forum-minecraft.ru/launcher) для Windows, Android, macOS и Linux: Rust, Tauri 2, Kotlin.
+Minecraft-лаунчер [mcDev](https://mcdev.su/launcher/) для Windows, Android, macOS и Linux: Rust, Tauri 2, Kotlin.
 Здесь лежит код лаунчера, из которого машины GitHub собирают и проверяют пакеты macOS и Linux.
 
 - Устройство и сборка: [launcher/README.md](launcher/README.md)
 - Что умеет лаунчер на каждой системе: [docs/launcher-systems.md](docs/launcher-systems.md)
-- Скачать готовый лаунчер и полный архив исходников выпуска: <https://forum-minecraft.ru/launcher>
+- Скачать готовый лаунчер и полный архив исходников выпуска: <https://mcdev.su/launcher/>
+
+До версии 2.1.0 лаунчер назывался Forum Launcher.
 
 Лицензия GPL-3.0-only: [LICENSE](LICENSE), использованные работы: [launcher/NOTICE](launcher/NOTICE).
 
@@ -72,6 +74,6 @@ if [ -n "$repository" ]; then
   fi
 fi
 owner=$(sed -n 's|.*github\.com[/:]\([^/]*\)/.*|\1|p' <<<"$repository")
-export GIT_AUTHOR_NAME="Forum Launcher" GIT_AUTHOR_EMAIL="${owner:-forum-launcher}@users.noreply.github.com"
+export GIT_AUTHOR_NAME="mcDev" GIT_AUTHOR_EMAIL="${owner:-mclauncher}@users.noreply.github.com"
 export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL
-git commit-tree "$tree" "${parent[@]}" -m "Forum Launcher $version" -m "Source revision: $revision"
+git commit-tree "$tree" "${parent[@]}" -m "mcLauncher $version" -m "Source revision: $revision"

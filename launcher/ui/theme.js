@@ -209,7 +209,7 @@ const decorSync = (() => {
     const answer = await invoke("forum", { method: "GET", path: "/api/launcher/decor" }).catch(() => null);
     if (answer) take(answer.decor);
   }
-  const row = () => (s.user ? `<label class="check"><input type="checkbox" data-decor-both ${both() ? "checked" : ""}> Менять вместе с лаунчером и оформление сайта</label>` : `<p class="faint" data-css="font-size:13px">Войдите в аккаунт форума, и сайт сможет выглядеть так же.</p>`);
+  const row = () => (s.user ? `<label class="check"><input type="checkbox" data-decor-both ${both() ? "checked" : ""}> Менять вместе с лаунчером и оформление сайта</label>` : `<p class="faint" data-css="font-size:13px">Войдите в аккаунт mcDev, и сайт сможет выглядеть так же.</p>`);
 
   document.addEventListener("change", (ev) => {
     if (!ev.target.matches?.("[data-decor-both]")) return;

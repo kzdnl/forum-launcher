@@ -31,7 +31,7 @@ class MusicAccess : NotificationListenerService() {
 }
 
 /**
- * What plays on the phone, for the island of Forum Client, and its buttons back to the player.
+ * What plays on the phone, for the island of mcDev Client, and its buttons back to the player.
  * It talks with the game as the launcher does on a computer (src/music.rs), through a door of its
  * own. It lives in the process of the game, so it works while the launcher itself is asleep.
  */

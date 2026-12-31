@@ -18,7 +18,7 @@ try {
   const manifest = join(work, "MANIFEST.MF");
   writeFileSync(manifest, `Premain-Class: ru.forumminecraft.patience.Patience\nSource-Sum: ${sum.slice(0, 32)}\n`);
   run("javac", "--release", "8", "-Xlint:all,-options", "-d", join(work, "classes"), source);
-  run("jar", "--create", "--date=2026-01-01T00:00:00Z", "--file", join(here, "../src-tauri/resources/forum-patience.jar"), "--manifest", manifest, "-C", join(work, "classes"), ".");
+  run("jar", "--create", "--date=2026-01-01T00:00:00Z", "--file", join(here, "../src-tauri/resources/mcdev-patience.jar"), "--manifest", manifest, "-C", join(work, "classes"), ".");
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

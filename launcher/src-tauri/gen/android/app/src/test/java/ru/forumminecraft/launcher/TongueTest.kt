@@ -18,7 +18,7 @@ class TongueTest {
         assertEquals("Attack and mine", english.say("Удар и добыча"))
         assertEquals("Address play.example.org", english.say("Адрес play.example.org"))
         assertEquals("“Angel Gardens” is ready", english.say("«Angel Gardens» готова"))
-        assertEquals("Downloading Forum Launcher 2.0.0", english.say("Загрузка Forum Launcher 2.0.0"))
+        assertEquals("Downloading mcLauncher 2.0.0", english.say("Загрузка mcLauncher 2.0.0"))
         // A name in quotes is somebody's own, and what has no translation stays.
         assertEquals("“Закрыть” is ready", english.say("«Закрыть» готова"))
         assertEquals("Дом у реки", english.say("Дом у реки"))

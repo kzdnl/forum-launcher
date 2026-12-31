@@ -1,4 +1,4 @@
-//! Tells the forum how a start of the game, an install or a repair went: also when all was well.
+//! Tells the site how a start of the game, an install or a repair went: also when all was well.
 //! Faults (faults.rs) say what broke; this says how many got to the menu and to a world, on which
 //! versions and devices, and how long they waited, so that a pack that stops players is seen
 //! without a letter from them. A record holds versions, times and marks and nothing about the
@@ -19,7 +19,7 @@ const WAITING: usize = 60;
 /// So many go in one letter.
 const TOGETHER: usize = 20;
 
-/// One work of the launcher, as the forum gets it.
+/// One work of the launcher, as the site gets it.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Deed {
@@ -243,7 +243,7 @@ pub async fn send(http: &reqwest::Client, root: &Path) {
         let some: Vec<_> = ended.drain(..ended.len().min(TOGETHER)).collect();
         let deeds: Vec<_> = some.iter().map(|(_, k)| Deed { ago: now().saturating_sub(k.at), ..k.deed.clone() }).collect();
         let res = http.post(address.clone()).json(&deeds).timeout(Duration::from_secs(40)).send().await;
-        // What the forum cannot read it will not read later either.
+        // What the site cannot read it will not read later either.
         if !res.is_ok_and(|r| r.status().is_success() || matches!(r.status().as_u16(), 400 | 413)) {
             return;
         }

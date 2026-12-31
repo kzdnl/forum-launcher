@@ -26,7 +26,7 @@ enum Rule {
 }
 
 // The lines of options.txt the hub may set, with the values the game accepts.
-// The forum checks configs against the same list (gameOptions).
+// The site checks configs against the same list (gameOptions).
 const OPTIONS: &[(&str, Rule)] = &[
     ("renderDistance", Rule::Int(2, 32)),
     ("simulationDistance", Rule::Int(5, 32)),

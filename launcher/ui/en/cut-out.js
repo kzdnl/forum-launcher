@@ -5,7 +5,7 @@
 (() => {
   'use strict';
   const core = window.cutCore, eng = window.filmEngine, { T, clamp } = core, { clock } = window.cutLine, { node } = window.cutPanel;
-  // The forum takes files up to 63 MB, and МТок films of two seconds to three minutes.
+  // The site takes files up to 63 MB, and МТок films of two seconds to three minutes.
   const MB = 1 << 20, MOST = 62 * MB, SHORTEST = 2 * T, LONGEST = 180 * T;
   const SIDES = [[720, '720p', 'Light file'], [1080, '1080p', 'Fits everywhere'], [1440, '1440p', 'Sharper'], [2160, '4K', 'For large screens']];
   const GOODS = [[0.6, 'Smaller file'], [1, 'Regular'], [1.8, 'Best']];
@@ -27,7 +27,7 @@
     }
     return { size: 540, fps: Math.min(30, plan.fps), good: 1, most };
   }
-  /** What stands in the way of a film to МТок, or to the videos of the forum; an empty list is a film that fits. */
+  /** What stands in the way of a film to МТок, or to the videos of the site; an empty list is a film that fits. */
   function hinders(plan, place) {
     const all = core.total(plan), out = [];
     if (place === 'video') return all < SHORTEST ? ['The clip is shorter than two seconds'] : out;
@@ -64,9 +64,9 @@
       });
     }
     get busy() { return this.step === 'work'; }
-    /** Whether closing the launcher or the editor now throws away what has been done. When the forum has the film, its answer comes to the notifications as well. */
+    /** Whether closing the launcher or the editor now throws away what has been done. When the site has the film, its answer comes to the notifications as well. */
     get risks() { return this.busy && this.phase !== 'forum'; }
-    /** What the forum has said of this very film to this player. */
+    /** What the site has said of this very film to this player. */
     get there() {
       const { sent, plan } = this.cut;
       if (!sent || sent.user !== s.user) return null;
@@ -164,7 +164,7 @@
     get draft() { return { title: this.cut.plan.title || '', text: '', server: '', place: 'mtock', ...this.cut.plan.post }; }
     post() {
       const { plan } = this.cut, d = this.draft, tall = plan.h > plan.w, place = tall ? d.place : 'video', bad = hinders(plan, place);
-      if (!s.user) return `<div class="stack"><p>Sign in to your forum account to post the clip. It is saved in the editor and will wait for you.</p><div class="cut-buttons"><button type="button" class="btn primary" data-out="enter">${icon('key')}<span>Sign in</span></button></div></div>`;
+      if (!s.user) return `<div class="stack"><p>Sign in to your mcDev account to post the clip. It is saved in the editor and will wait for you.</p><div class="cut-buttons"><button type="button" class="btn primary" data-out="enter">${icon('key')}<span>Sign in</span></button></div></div>`;
       const { there } = this, lost = there?.state === 'asked';
       if (there && !lost && !this.again) return this.already(there);
       const servers = this.cut.lib.servers(), known = servers.some(x => x.address === d.server), other = this.other || (d.server && !known);
@@ -176,7 +176,7 @@
         ${tall ? `<div class="cut-field cut-pick" role="group" aria-label="Section"><span class="cut-label">Section</span><span class="cut-seg">${PLACES.map(([v, words]) => `<button type="button" data-out="place" data-v="${v}" aria-pressed="${v === place}"><span>${words}</span></button>`).join('')}</span></div>` : `<p class="cut-note">This clip is wide, so it will go to the “Videos” section. <button type="button" class="cut-link" data-out="tall">Make it vertical for MTock</button></p>`}
         ${bad.map(x => `<p class="cut-note is-bad">${e(x)}</p>`).join('')}
         <div data-warn></div>
-        ${lost && !this.why ? '<p class="cut-note">The forum may have taken this clip already, but its answer did not reach us. Press “Post” once more: no second copy will appear.</p>' : ''}
+        ${lost && !this.why ? '<p class="cut-note">mcDev may have taken this clip already, but its answer did not reach us. Press “Post” once more: no second copy will appear.</p>' : ''}
         <p class="cut-note" data-weight></p>
         <p class="cut-why" role="alert">${e(this.why || '')}</p>
         <div class="cut-buttons"><button class="btn primary"${bad.length ? ' disabled' : ''}>${icon('upload')}<span>Post</span></button></div>
@@ -185,18 +185,18 @@
     /** This very film has been sent: the player hears what became of it, and it does not go there again by itself. */
     already({ state, path }) {
       const on = state === 'on';
-      return `<div class="stack"><p>${on ? 'This video is already on the forum.' : 'This clip is sent already and the forum is checking it. The answer will come to your notifications.'}</p><p class="cut-note">If you change the clip, you can post it as a new one.</p>
+      return `<div class="stack"><p>${on ? 'This video is already on mcDev.' : 'This clip is sent already and mcDev is checking it. The answer will come to your notifications.'}</p><p class="cut-note">If you change the clip, you can post it as a new one.</p>
         <p class="cut-why" role="alert">${e(this.why || '')}</p>
-        <div class="cut-buttons">${this.page(path)}<button type="button" class="btn" data-out="again">${icon('refresh')}<span>${on ? 'Post again' : 'Ask the forum once more'}</span></button></div></div>`;
+        <div class="cut-buttons">${this.page(path)}<button type="button" class="btn" data-out="again">${icon('refresh')}<span>${on ? 'Post again' : 'Ask mcDev once more'}</span></button></div></div>`;
     }
     page(path) {
       if (!path) return '';
-      return `<button type="button" class="btn primary" data-out="page" data-to="${e(path)}">${icon('external')}<span>${path.startsWith('/en/account/') ? 'Open the notifications' : 'Open on the forum'}</span></button>`;
+      return `<button type="button" class="btn primary" data-out="page" data-to="${e(path)}">${icon('external')}<span>${path.startsWith('/en/account/') ? 'Open the notifications' : 'Open on mcDev'}</span></button>`;
     }
     work() {
       const forum = this.phase === 'forum';
       return `<div class="stack cut-work"><div class="cut-went" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="${e(this.does)}"><i></i></div><p role="status"></p>
-        <p class="cut-note">${forum ? 'It can no longer be canceled. You need not wait for the answer: it will also come to your notifications on the forum.' : 'You can go back to the clip and edit on: it will be saved as it was when you pressed the button.'}</p>
+        <p class="cut-note">${forum ? 'It can no longer be canceled. You need not wait for the answer: it will also come to your notifications on mcDev.' : 'You can go back to the clip and edit on: it will be saved as it was when you pressed the button.'}</p>
         <div class="cut-buttons"><button type="button" class="btn" data-out="shut">${icon('minimize')}<span>Edit on</span></button>${forum ? '' : `<button type="button" class="btn" data-out="stop">${icon('close')}<span>Cancel</span></button>`}</div></div>`;
     }
     done() {
@@ -207,15 +207,15 @@
       return `<div class="stack"><p>«${e(made.name.replace(/\.mp4$/, ''))}», ${clock(core.total(made.plan))}, ${heavy(made.bytes)}</p>${torn}
         <div class="cut-buttons">${phone() ? this.gives('btn primary') : `<button type="button" class="btn primary" data-out="folder">${icon('folder')}<span>Show in the folder</span></button>`}<button type="button" class="btn" data-out="to" data-to="mtock">${icon('upload')}<span>Post to MTock</span></button></div>
         <p class="cut-note">${phone() ? '“Share” opens the clip in YouTube, TikTok, a messenger or another app of the phone.' : 'For other sites open their upload page and drag the file there from the folder: the launcher itself sends nothing to accounts elsewhere.'}</p>
-        <div class="cut-buttons">${phone() ? '' : `<button type="button" class="btn small" data-out="site" data-to="youtube">${icon('external')}<span>YouTube</span></button><button type="button" class="btn small" data-out="site" data-to="tiktok">${icon('external')}<span>TikTok</span></button>`}<button type="button" class="btn small" data-out="words" title="The title, your link and tags. By the link in the description the forum counts views for authors.">${icon('copy')}<span>Copy the description</span></button></div></div>`;
+        <div class="cut-buttons">${phone() ? '' : `<button type="button" class="btn small" data-out="site" data-to="youtube">${icon('external')}<span>YouTube</span></button><button type="button" class="btn small" data-out="site" data-to="tiktok">${icon('external')}<span>TikTok</span></button>`}<button type="button" class="btn small" data-out="words" title="The title, your link and tags. By the link in the description mcDev counts views for authors.">${icon('copy')}<span>Copy the description</span></button></div></div>`;
     }
     /** A phone has no folder to look into: the film goes to the gallery, or to another app. */
     gives(first) { return `<button type="button" class="${first}" data-out="gallery">${icon('image')}<span>To the gallery</span></button><button type="button" class="btn" data-out="share">${icon('external')}<span>Share</span></button>`; }
-    /** What to put under a film on another site: its views count for an author when the link of the forum stands there. */
+    /** What to put under a film on another site: its views count for an author when the link of the site stands there. */
     words() {
       const { plan } = this.cut, card = plan.rows.flatMap(r => r.parts).find(p => p.kind === 'card' && /\/servers\/\d+\/$/.test(p.link || ''));
       const { title, text } = plan.post || {};
-      return [title || plan.title || this.made.name.replace(/\.mp4$/, ''), text || false, '', card && `Server: ${card.text}`, card && card.link, `I play with Forum Launcher: ${this.cut.lib.link}`, '#minecraft #minecraftclips #forumlauncher'].filter(x => x !== undefined && x !== false).join('\n');
+      return [title || plan.title || this.made.name.replace(/\.mp4$/, ''), text || false, '', card && `Server: ${card.text}`, card && card.link, `I play with mcLauncher: ${this.cut.lib.link}`, '#minecraft #minecraftclips #mclauncher'].filter(x => x !== undefined && x !== false).join('\n');
     }
     weigh() {
       const el = this.side.querySelector('[data-weight]'), { plan } = this.cut;
@@ -301,7 +301,7 @@
       }
     }
     stop() {
-      // The forum has it: nobody can take that back from here.
+      // The site has it: nobody can take that back from here.
       if (!this.risks) return;
       this.ctl.abort(Error('Canceled'));
       if (this.phase === 'send') invoke('film_post_stop').catch(() => {});
@@ -394,10 +394,10 @@
     }
     async send(plan, post) {
       const { cut } = this, { plan: _, ...made } = this.made, user = s.user, was = cut.sent;
-      // The number the forum gave to this film: with it the forum knows the film again, also after the launcher was closed.
+      // The number the site gave to this film: with it the site knows the film again, also after the launcher was closed.
       let file = was?.user === user && was.mark === made.mark ? was.file || 0 : 0;
       const keep = (state, more) => cut.remember({ mark: made.mark, user, made, file, state, at: Date.now(), ...more });
-      this.does = 'Sending to the forum';
+      this.does = 'Sending to mcDev';
       this.phase = 'send';
       if (this.box.open) this.view();
       const bytes = new Uint8Array(await (await this.snap(plan, plan.w > plan.h ? 960 : 540)).arrayBuffer());
@@ -407,7 +407,7 @@
         if (asked) {
           file = asked;
           this.at = 1;
-          this.asks = this.ctl.signal.aborted ? 'Too late to cancel: the clip is on the forum already, waiting for the answer' : 'The clip is on the forum already, waiting for the answer';
+          this.asks = this.ctl.signal.aborted ? 'Too late to cancel: the clip is on mcDev already, waiting for the answer' : 'The clip is on mcDev already, waiting for the answer';
           this.phase = 'forum';
           this.holds(false);
           keep('asked');
@@ -424,7 +424,7 @@
         await keep(/^\/(mtock|media)\/./.test(path) ? 'on' : 'held', { path: path.length > '/en/media/'.length ? path : '/en/account/notifications/' });
         this.posted = answer;
       } catch (err) {
-        // It has said no: there is no film of this on the forum.
+        // It has said no: there is no film of this on the site.
         if (this.phase === 'forum' && !err?.lost) await cut.remember(null);
         throw err;
       } finally {
@@ -445,7 +445,7 @@
       bar.firstElementChild.style.width = `${p * 100}%`;
       this.side.querySelector('[role="status"]').textContent = words || `${n}%${rest > 0 ? `, about ${left(rest)} left` : ''}`;
     }
-    // How long the forum takes nobody can say.
+    // How long the site takes nobody can say.
     wait(words) {
       const bar = this.side.querySelector('.cut-went');
       if (!bar) return;

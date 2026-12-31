@@ -281,7 +281,7 @@ mod tests {
     #[test]
     #[ignore]
     fn falls_are_found_in_the_journal_of_windows() {
-        if std::env::var_os("FORUM_FALL").is_some() {
+        if std::env::var_os("MCDEV_FALL").is_some() {
             // SAFETY: this process is started to fall.
             unsafe { std::ptr::null_mut::<u8>().wrapping_add(8).write_volatile(1) };
         }
@@ -290,7 +290,7 @@ mod tests {
         const CREATE_DEFAULT_ERROR_MODE: u32 = 0x0400_0000;
         let own = std::env::current_exe().unwrap();
         let mut fall = std::process::Command::new(&own);
-        fall.args(["--ignored", "falls_are_found"]).env("FORUM_FALL", "1").creation_flags(CREATE_DEFAULT_ERROR_MODE);
+        fall.args(["--ignored", "falls_are_found"]).env("MCDEV_FALL", "1").creation_flags(CREATE_DEFAULT_ERROR_MODE);
         let mut child = fall.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
         let (process, code) = (child.id(), child.wait().unwrap().code());
         let asked = std::time::Instant::now();

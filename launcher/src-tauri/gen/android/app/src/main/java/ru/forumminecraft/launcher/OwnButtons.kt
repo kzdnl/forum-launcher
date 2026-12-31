@@ -1,11 +1,11 @@
 package ru.forumminecraft.launcher
 
-/** Something Forum Client can be asked to do without a key (Acts.java): how is «tap», «hold» or «wheel». */
+/** Something mcDev Client can be asked to do without a key (Acts.java): how is «tap», «hold» or «wheel». */
 data class ClientAct(val id: String, val name: String, val icon: String, val how: String, val switches: Boolean)
 
 /**
  * A button that the player has put on the screen: a key of a computer, a button of the mouse or
- * something of Forum Client. Its slot is where it stands until it is dragged elsewhere.
+ * something of mcDev Client. Its slot is where it stands until it is dragged elsewhere.
  */
 data class OwnButton(val act: String, val name: String, val icon: String, val how: How, val slot: Int) {
     /** Once, for as long as the finger stays, until the next press, or a wheel that is chosen from with the same finger. */

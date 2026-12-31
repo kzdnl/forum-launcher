@@ -19,7 +19,7 @@ const films = (() => {
     styled = null,
     many = 24,
     fresh = "",
-    // The server whose page on the forum has asked for a film about it.
+    // The server whose page on the site has asked for a film about it.
     about = null;
   const picked = new Set();
   // A phone has neither the camera nor folders: films are put together there, and given to the gallery or to another app.
@@ -103,7 +103,8 @@ const films = (() => {
     /** Where the code on a banner leads: the page of the launcher, by the player's own link when it is known. */
     get link() {
       const own = s.user && saved("film-link");
-      return own && own.user === s.user ? own.link : "https://forum-minecraft.ru/launcher/";
+      // A link kept before 2.1.0 names the former address.
+      return own && own.user === s.user ? own.link.replace(FORMER_SITE, SITE) : `${SITE}/launcher/`;
     },
     /** The two links of a player: one for everybody, which brings a reward for newcomers, and one that makes friends at once. */
     async links() {
@@ -129,7 +130,7 @@ const films = (() => {
       if (file.voice) media.sounds = [{ voice: true }];
       return media;
     },
-    /** A piece of music as a source: its file comes from the forum when it is not here yet. */
+    /** A piece of music as a source: its file comes from the site when it is not here yet. */
     async tune(of, x) {
       const about = await of.about(`music:${x.slug}`);
       return { from: "music", file: x.slug, title: x.title, by: x.by || "", ...about, kind: "sound", marks: [], bpm: x.bpm || 0, first: x.first || 0, drop: x.drop || 0 };
@@ -143,7 +144,7 @@ const films = (() => {
       const all = [about, window.featuredServer, ...favorites(), ...recents()].filter((x) => x?.host), out = new Map();
       for (const x of all) {
         const address = x.host + (x.port && ![25565, 19132].includes(Number(x.port)) ? `:${x.port}` : "");
-        if (!out.has(address)) out.set(address, { name: String(x.title || x.host).slice(0, 40), address, link: x.id > 0 ? `https://forum-minecraft.ru/servers/${Number(x.id)}/` : "" });
+        if (!out.has(address)) out.set(address, { name: String(x.title || x.host).slice(0, 40), address, link: x.id > 0 ? `${SITE}/servers/${Number(x.id)}/` : "" });
       }
       return [...out.values()].slice(0, 12);
     },
@@ -170,7 +171,7 @@ const films = (() => {
     },
     back: () => navigate("films"),
     fresh: () => again(),
-    /** Writes to a film whose editor is closed what the forum has said of it; one that is open again writes that itself. */
+    /** Writes to a film whose editor is closed what the site has said of it; one that is open again writes that itself. */
     async told(id, sent) {
       if (cut?.id === id) return cut.remember(sent);
       await invoke("cut_keep", { id, plan: { ...(await invoke("cut_read", { id })), sent } });
@@ -461,11 +462,11 @@ const films = (() => {
     if (fresh.length && !of.closed && of.plan.main.some((p) => p.kind === "film")) await of.panel.makeReady(about ? "server" : kind);
     picked.clear();
   }
-  /** The page of films as a link of the forum opens it: by itself, or for a film about one server. */
+  /** The page of films as a link of the site opens it: by itself, or for a film about one server. */
   async function wanted(id) {
     if (id) {
       const r = await invoke("browse", { section: "servers", query: { id: Number(id) } });
-      if (!r.items?.length) throw Error("The item is not available on the forum");
+      if (!r.items?.length) throw Error("The item is not available on mcDev");
       [about] = r.items;
     }
     if (s.tab === "films" && !cut) {
@@ -478,7 +479,7 @@ const films = (() => {
     const out = cut?.out;
     if (!out?.risks) return null;
     const done = Math.floor((out.at || 0) * 100);
-    return { words: `The clip ${out.phase === "send" ? "is being sent to the forum" : "is being saved"}${done ? `, ${done}% done` : ""}.`, over: out.over };
+    return { words: `The clip ${out.phase === "send" ? "is being sent to mcDev" : "is being saved"}${done ? `, ${done}% done` : ""}.`, over: out.over };
   }
   /** Asks before the editor goes in the middle of that work. Whoever stays loses nothing. */
   async function mayLeave() {

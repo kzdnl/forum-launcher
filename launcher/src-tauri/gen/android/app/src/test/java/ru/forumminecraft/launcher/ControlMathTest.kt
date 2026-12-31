@@ -79,8 +79,9 @@ class ControlMathTest {
 
     @Test
     fun theClientHasButtonsOnlyWhereItIs() {
+        assertTrue(ControlMath.hasClient(arrayOf("sodium.jar", "mcdev-client-2.7.0+1.21.1.jar")))
         assertTrue(ControlMath.hasClient(arrayOf("sodium.jar", "forum-client-2.1.0+1.21.1.jar")))
-        assertFalse(ControlMath.hasClient(arrayOf("sodium.jar", "forum-client-2.1.0+1.21.1.jar.disabled")))
+        assertFalse(ControlMath.hasClient(arrayOf("sodium.jar", "mcdev-client-2.7.0+1.21.1.jar.disabled")))
         assertFalse(ControlMath.hasClient(null))
     }
 

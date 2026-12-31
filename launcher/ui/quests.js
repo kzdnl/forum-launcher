@@ -1,6 +1,6 @@
 "use strict";
 // The quests of the day. A slot beside the play button says what is left for today and opens
-// a window with the gift of the day, the quests and the rewards of the season. The forum
+// a window with the gift of the day, the quests and the rewards of the season. The site
 // counts everything; here it is shown, and the rewards are asked for.
 const quests = (() => {
   const state = { board: null, who: "", at: 0, open: 0, won: [], drawn: new Map(), said: new Map(), busy: false };
@@ -8,7 +8,7 @@ const quests = (() => {
   const word = wordFor;
   const who = () => s.user || "guest";
   const board = () => (state.who === who() ? state.board : null);
-  // Where a quest leads inside the launcher. The others open on the forum.
+  // Where a quest leads inside the launcher. The others open on the site.
   const PLACES = {
     mods: () => navigate("catalog", { kind: "mod" }),
     builds: () => navigate("catalog", { kind: "modpack" }),
@@ -21,7 +21,7 @@ const quests = (() => {
     play: () => navigate("home"),
     emote: () => navigate("wardrobe", { closet: "emote" }),
   };
-  // A card opened here counts as the page of the same thing on the forum.
+  // A card opened here counts as the page of the same thing on the site.
   const SEEN = { mods: "resource", builds: "resource", packs: "resource", servers: "server", skins: "skin" };
 
   async function load(age = 60000) {
@@ -97,7 +97,7 @@ const quests = (() => {
       `<img class="quests-view" data-fallback="none" alt="" src="art/scene/lake-evening-s.webp"><img class="quests-view" data-fallback="none" alt="" src="${SITE}/static/views/${VIEWS[name] || VIEWS.winter}.webp">${
         b.fit
           ? `<ul class="quests-sum">${sum("blaze_powder", d.streak, `${word(d.streak, "день", "дня", "дней")} подряд`, d.best > d.streak ? `лучшая серия ${count(d.best)}` : "серия заходов")}${sum("sparkle", z.stars, word(z.stars, "звезда", "звезды", "звёзд"), "за этот сезон")}${sum("clock", b.trials, word(b.trials, "проба", "пробы", "проб"), "вещей гардероба")}</ul>`
-          : `<div class="quests-invite"><p>${b.signed ? "Подтвердите почту в настройках форума, и задания начнут считаться." : "Три коротких дела в день, подарок за каждый вход и вещи сезона для вашего персонажа. Большинство наград бесплатны."}</p>${b.signed ? `<button type="button" class="btn primary" data-open-path="/account/">${icon("settings")}Открыть настройки</button>` : btn("go-account", icon("link") + "Привязать аккаунт", "primary")}</div>`
+          : `<div class="quests-invite"><p>${b.signed ? "Подтвердите почту в настройках mcDev, и задания начнут считаться." : "Три коротких дела в день, подарок за каждый вход и вещи сезона для вашего персонажа. Большинство наград бесплатны."}</p>${b.signed ? `<button type="button" class="btn primary" data-open-path="/account/">${icon("settings")}Открыть настройки</button>` : btn("go-account", icon("link") + "Привязать аккаунт", "primary")}</div>`
       }`,
     ]);
     if (state.won.length) rows.push(["won", won()]);
@@ -111,7 +111,7 @@ const quests = (() => {
         const line = b.fit ? `<span class="quest-line">${bar(q.percent, q.title)}<b>${count(q.have)} из ${count(q.need)}${q.unit ? ` ${e(q.unit)}` : ""}</b></span>` : "";
         const side = q.done
           ? `<span class="quest-ready">${icon("check")}Готово</span>`
-          : `<button type="button" class="btn small" data-quest-go="${e(q.key)}">${e(PLACES[q.key] ? "Перейти" : "На форуме")}</button>${b.fit && b.swap ? `<button type="button" class="icon-btn small" data-quest-do="swap" data-key="${e(q.key)}" aria-label="Заменить задание «${e(q.title)}»" title="Одно задание в день можно заменить">${icon("refresh")}</button>` : ""}`;
+          : `<button type="button" class="btn small" data-quest-go="${e(q.key)}">${e(PLACES[q.key] ? "Перейти" : "На mcDev")}</button>${b.fit && b.swap ? `<button type="button" class="icon-btn small" data-quest-do="swap" data-key="${e(q.key)}" aria-label="Заменить задание «${e(q.title)}»" title="Одно задание в день можно заменить">${icon("refresh")}</button>` : ""}`;
         return `<li class="quest-row${q.done ? " is-done" : ""}"><span class="quest-slot">${item(q.art)}</span><div><strong>${e(q.title)}</strong><p>${e(q.about)}</p>${line}</div><span class="quest-stars">+${count(q.stars)}${art("sparkle")}</span><span class="quest-side">${side}</span></li>`;
       })
       .join("");
@@ -259,7 +259,7 @@ const quests = (() => {
   }
 
   /* ——— What is going on ——— */
-  /** The forum says a step was taken: here, on the site or in the game. */
+  /** The site says a step was taken: here, on the site or in the game. */
   function told(m) {
     if (!m?.key) return;
     const mark = `${m.key}:${m.have}`;

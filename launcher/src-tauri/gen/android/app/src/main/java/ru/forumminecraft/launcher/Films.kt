@@ -79,7 +79,7 @@ object Films {
         val about = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
             put(MediaStore.MediaColumns.MIME_TYPE, if (film) "video/mp4" else "image/jpeg")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, if (film) "Movies/Forum Minecraft" else "Pictures/Forum Minecraft")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, if (film) "Movies/mcDev" else "Pictures/mcDev")
             // Nobody sees it until it is whole.
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }

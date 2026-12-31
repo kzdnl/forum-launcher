@@ -1,12 +1,12 @@
 //! Playing together without opening ports. A player opens their world to the network
-//! and the launcher passes it to friends through the forum (internal/app/relay.go):
+//! and the launcher passes it to friends through the site (internal/app/relay.go):
 //! the host's launcher waits for guests and connects each of them to the world; the
 //! guest's launcher listens on a local port that its game joins. Every connection
 //! travels as two pipes of plain HTTPS requests, so it gets through any router, and a
 //! cut request resumes from the last byte the other side confirmed.
 //!
 //! A network may also change without a word: Wi-Fi gives way to a mobile one, a VPN goes on, a
-//! router forgets its connections. They stay open and carry nothing any more. The forum speaks
+//! router forgets its connections. They stay open and carry nothing any more. The site speaks
 //! every two seconds to whoever listens to it, so a side that hears nothing for some seconds
 //! leaves all its connections and goes on by new ones: Minecraft puts a player out who has not
 //! answered it for fifteen.
@@ -39,31 +39,31 @@ const EOF: u8 = 2;
 const GONE: u8 = 3;
 /// How far the bytes have got: an offset, and to their writer the last long request heard.
 const TAKEN: u8 = 4;
-/// The forum takes at most this much in one request.
+/// The site takes at most this much in one request.
 const CHUNK: usize = 256 * 1024;
-/// A frame longer than this is not the forum's.
+/// A frame longer than this is not the site's.
 const FRAME_MAX: usize = 1 << 20;
-/// A connection that hears nothing of the forum for this long ends: the game itself waits no longer.
+/// A connection that hears nothing of the site for this long ends: the game itself waits no longer.
 const LOST: Duration = Duration::from_secs(45);
-/// The same for a room, which the forum keeps for a minute and a quarter without its host.
+/// The same for a room, which the site keeps for a minute and a quarter without its host.
 const ROOM_LOST: Duration = Duration::from_secs(90);
-/// Times in a row the forum may say the other side reads nothing before giving up.
+/// Times in a row the site may say the other side reads nothing before giving up.
 const FULL_TRIES: u32 = 12;
 
-/// A long request makes way for the next one after this time or this many bytes: the forum
+/// A long request makes way for the next one after this time or this many bytes: the site
 /// has to be able to restart, and no gate on the way passes an endless request.
 const LONG_FOR: Duration = Duration::from_secs(20);
 const LONG_MOST: usize = 32 << 20;
 /// A long request nobody has heard of for this long is not getting through.
 const UNHEARD: Duration = Duration::from_secs(8);
-/// The forum speaks every two seconds. A request it says nothing to for this long is on a dead way,
+/// The site speaks every two seconds. A request it says nothing to for this long is on a dead way,
 /// and bytes it says nothing of go again by short requests.
 const SILENT: Duration = Duration::from_secs(6);
-/// A forum of release 1.4.0 says nothing to a waiting host until a guest comes or this much time is up.
+/// A site of release 1.4.0 says nothing to a waiting host until a guest comes or this much time is up.
 const HELD: Duration = Duration::from_secs(25);
 /// The slowest network that a piece has the time to get through, in bytes a second.
 const SLOWEST: usize = 8 << 10;
-/// Bytes sent and not confirmed: with more of them the game waits. The forum holds four.
+/// Bytes sent and not confirmed: with more of them the game waits. The site holds four.
 const KEEP: usize = 2 << 20;
 /// What has been taken is confirmed after this many bytes or this late.
 const CONFIRM_EVERY: u64 = 64 << 10;
@@ -71,7 +71,7 @@ const CONFIRM_AFTER: Duration = Duration::from_millis(250);
 /// The first pause before a long request is tried again where it did not work.
 const AGAIN: Duration = Duration::from_secs(30);
 
-/// The forum's relay, or a test server.
+/// The site's relay, or a test server.
 #[derive(Clone)]
 pub struct Relay {
     base: String,
@@ -117,11 +117,11 @@ struct Guest {
 /// Dropping the sender of a stop signal ends everything that holds its receiver.
 pub type Stop = watch::Receiver<()>;
 
-/// Asks the forum for a connection to the host's world for every game connection.
+/// Asks the site for a connection to the host's world for every game connection.
 pub type Joiner =
     Arc<dyn Fn(Client) -> Pin<Box<dyn Future<Output = Result<End, String>> + Send>> + Send + Sync>;
 
-/// Whether an answer means "not now": the forum is busy, or a guard before it holds the request back.
+/// Whether an answer means "not now": the site is busy, or a guard before it holds the request back.
 fn later(status: StatusCode) -> bool {
     status == StatusCode::TOO_MANY_REQUESTS || status == StatusCode::REQUEST_TIMEOUT || !status.is_client_error()
 }
@@ -233,7 +233,7 @@ impl Relay {
     }
 
     /// Waits for guests who have come to the room after the one with this number. Silence means a
-    /// dead way only at a forum that has `spoken` before: an older one is silent while nobody comes.
+    /// dead way only at a site that has `spoken` before: an older one is silent while nobody comes.
     async fn wait(&self, room: &str, key: &str, after: u32, tries: u32, spoken: &mut bool) -> Result<Vec<Guest>, Option<StatusCode>> {
         let road = self.road();
         let request = road
@@ -265,14 +265,14 @@ impl Relay {
                 Err(_) => {}
             }
         }
-        Err("Форум не отвечает. Проверьте интернет и зайдите ещё раз.".into())
+        Err("mcDev не отвечает. Проверьте интернет и зайдите ещё раз.".into())
     }
 }
 
-/// The forum has said nothing for too long.
+/// The site has said nothing for too long.
 struct Silence;
 
-/// What the forum has said of this side's bytes.
+/// What the site has said of this side's bytes.
 #[derive(Clone, Copy, Default)]
 struct Told {
     /// All before this offset have arrived.
@@ -306,7 +306,7 @@ fn placed(kind: u8, at: u64, data: &[u8]) -> Vec<u8> {
     wire
 }
 
-/// A long request that is open. Dropping it ends its body, and the forum answers.
+/// A long request that is open. Dropping it ends its body, and the site answers.
 struct Long {
     number: u32,
     road: mpsc::UnboundedSender<Vec<u8>>,
@@ -315,7 +315,7 @@ struct Long {
 }
 
 /// Up sends what the local game writes, in order. Whatever fails goes again from the last byte
-/// that is known to have arrived: the forum keeps every byte once.
+/// that is known to have arrived: the site keeps every byte once.
 struct Up {
     relay: Relay,
     end: End,
@@ -328,12 +328,12 @@ struct Up {
     number: u32,
     /// The answers to long requests that are still to come. Dropping it cuts them off.
     answers: JoinSet<(u32, reqwest::Result<StatusCode>)>,
-    /// The game's bytes go by the long request; before the forum has heard it, by short ones.
+    /// The game's bytes go by the long request; before the site has heard it, by short ones.
     flows: bool,
-    /// When a long request may be tried next: never, where the forum does not know them.
+    /// When a long request may be tried next: never, where the site does not know them.
     next: Option<Instant>,
     misses: u32,
-    /// Since when the forum says nothing of the bytes it was sent.
+    /// Since when the site says nothing of the bytes it was sent.
     quiet: Instant,
     /// What was confirmed of the other side's bytes, and when the rest has to be.
     confirmed: u64,
@@ -381,7 +381,7 @@ impl Up {
             };
             match answer {
                 Some(s) if s.is_success() => return Ok(()),
-                // The other side reads slowly: the forum held the request as long as it could.
+                // The other side reads slowly: the site held the request as long as it could.
                 // An answer that came at once is from a guard before it, and wants a pause.
                 Some(StatusCode::TOO_MANY_REQUESTS) if full < FULL_TRIES => {
                     full += 1;
@@ -398,7 +398,7 @@ impl Up {
         }
     }
 
-    /// Opens the next long request. Its first frame carries nothing: the forum hears it.
+    /// Opens the next long request. Its first frame carries nothing: the site hears it.
     fn open(&mut self) {
         self.number += 1;
         let (road, frames) = mpsc::unbounded_channel::<Vec<u8>>();
@@ -447,7 +447,7 @@ impl Up {
         Ok(())
     }
 
-    /// Takes the forum's word of what has arrived.
+    /// Takes the site's word of what has arrived.
     fn hear(&mut self, told: Told) {
         let from = self.at - self.kept.len() as u64;
         let news = told.upto.saturating_sub(from).min(self.kept.len() as u64) as usize;
@@ -485,7 +485,7 @@ impl Up {
         match &self.long {
             Some(long) if self.flows => {
                 if now >= long.since + LONG_FOR || long.bytes >= LONG_MOST {
-                    self.open(); // the one before ends, and the forum puts both in order
+                    self.open(); // the one before ends, and the site puts both in order
                 }
             }
             Some(long) if now >= long.since + UNHEARD => {
@@ -571,7 +571,7 @@ impl Up {
                         // A request that made way has been read to its end.
                         Ok(status) if status.is_success() && !current => {}
                         Ok(StatusCode::GONE) => return Err(Over),
-                        // A forum that does not know long requests refuses the first one.
+                        // A site that does not know long requests refuses the first one.
                         Ok(status) if status.is_client_error() && !self.flows => {
                             self.long = None;
                             self.next = None;
@@ -714,7 +714,7 @@ async fn carry(relay: Relay, end: End, socket: Option<TcpStream>, world: u16, mu
 const AWAY: Duration = Duration::from_millis(2500);
 
 /// host keeps the room open and connects every guest who comes in to the world on
-/// `world`. It ends when the room closes, the forum is out of reach or `stop` fires.
+/// `world`. It ends when the room closes, the site is out of reach or `stop` fires.
 /// `on_left` tells that the last connection of a guest is closed.
 pub async fn host(relay: Relay, room: String, key: String, world: u16, mut stop: Stop, on_guest: impl Fn(&str) + Send + 'static, on_left: impl Fn(&str) + Send + Sync + 'static) {
     let on_left = Arc::new(on_left);
@@ -849,7 +849,7 @@ mod tests {
     fn a_piece_says_where_its_bytes_belong() {
         assert_eq!(placed(DATA, 0x0102, b"ab"), [DATA, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 1, 2, b'a', b'b']);
         assert_eq!(placed(EOF, 7, &[]), [EOF, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 7]);
-        // The forum's word comes in the same shape, with the number of the long request behind.
+        // The site's word comes in the same shape, with the number of the long request behind.
         let wire = placed(TAKEN, 9, &3u32.to_be_bytes());
         let (kind, data, size) = frame(&wire).unwrap().unwrap();
         assert_eq!((kind, data.len(), size), (TAKEN, 12, wire.len()));
@@ -881,13 +881,13 @@ mod tests {
         Client::builder().build().ok()
     }
 
-    /// A forum in small. It has one connection with a single pipe, so that a game reads what it has
+    /// A site in small. It has one connection with a single pipe, so that a game reads what it has
     /// written, and one room. It does not know long requests.
     #[derive(Default)]
     struct Small {
         bytes: Mutex<Vec<u8>>,
         guests: Mutex<usize>,
-        /// As a forum of release 1.4.0, it says nothing while nobody comes, and names a guest once.
+        /// As a site of release 1.4.0, it says nothing while nobody comes, and names a guest once.
         mute: AtomicBool,
     }
 
@@ -975,10 +975,10 @@ mod tests {
         }
     }
 
-    /// How long a small forum of release 1.4.0 keeps silent.
+    /// How long a small site of release 1.4.0 keeps silent.
     const MUTE: Duration = Duration::from_millis(1500);
 
-    /// A launcher that notices the silence of a small forum soon.
+    /// A launcher that notices the silence of a small site soon.
     fn quick(way: &Way) -> Relay {
         Relay { silent: Duration::from_millis(400), held: MUTE * 2, ..Relay::new(&way.base, plain().unwrap(), plain) }
     }
@@ -1054,10 +1054,10 @@ mod tests {
         assert_eq!(met().await, "guest 3");
     }
 
-    /// The launcher may be newer than the forum: the silence of one that does not know the spaces is
+    /// The launcher may be newer than the site: the silence of one that does not know the spaces is
     /// no broken way, and a guest it names once is met.
     #[tokio::test]
-    async fn a_host_waits_calmly_at_a_forum_that_says_nothing() {
+    async fn a_host_waits_calmly_at_a_site_that_says_nothing() {
         let (small, way) = Small::open().await;
         small.mute.store(true, Ordering::SeqCst);
         let relay = quick(&way);
@@ -1090,7 +1090,7 @@ mod tests {
         assert_eq!(relay.road().number, 1, "the dead connection was not taken");
     }
 
-    /// The stand of the forum's relay (internal/app/relay_stand_test.go says how to start it),
+    /// The stand of the site's relay (internal/app/relay_stand_test.go says how to start it),
     /// a world behind it and the way in for games. A run:
     ///   RELAY_TEST_BASE=http://127.0.0.1:18555 cargo test relay -- --ignored --test-threads=1
     struct Stand {
@@ -1104,7 +1104,7 @@ mod tests {
         _stop: watch::Sender<()>,
     }
 
-    /// The way of one launcher to the forum, which can go silent: the connections that are open stay
+    /// The way of one launcher to the site, which can go silent: the connections that are open stay
     /// so and carry nothing any more, as when a phone leaves its Wi-Fi or a router forgets them.
     struct Way {
         base: String,
@@ -1115,14 +1115,14 @@ mod tests {
         async fn to(base: &str) -> Way {
             let gate = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
             let way = Way { base: format!("http://{}", gate.local_addr().unwrap()), silent: watch::Sender::new(false) };
-            let (forum, silent) = (base.trim_start_matches("http://").to_owned(), way.silent.clone());
+            let (site, silent) = (base.trim_start_matches("http://").to_owned(), way.silent.clone());
             tokio::spawn(async move {
                 while let Ok((mut near, _)) = gate.accept().await {
-                    let (forum, mut hush) = (forum.clone(), silent.subscribe());
+                    let (site, mut hush) = (site.clone(), silent.subscribe());
                     tokio::spawn(async move {
                         // One that begins in the silence is as dead as those that were open before it.
                         if !*hush.borrow_and_update() {
-                            let Ok(mut far) = TcpStream::connect(&forum).await else { return };
+                            let Ok(mut far) = TcpStream::connect(&site).await else { return };
                             tokio::select! {
                                 _ = tokio::io::copy_bidirectional(&mut near, &mut far) => return,
                                 _ = hush.changed() => tokio::time::sleep(Duration::from_secs(300)).await,
@@ -1148,7 +1148,7 @@ mod tests {
             let base = std::env::var("RELAY_TEST_BASE").expect("RELAY_TEST_BASE");
             Stand::by(world, base.clone(), base.clone(), base).await
         }
-        /// The same with a way of its own to the forum for the launcher of the host and of the guest.
+        /// The same with a way of its own to the site for the launcher of the host and of the guest.
         async fn by<F: std::future::Future<Output = ()> + Send + 'static>(world: fn(TcpStream) -> F, base: String, hosts: String, guests_way: String) -> Stand {
             let http = plain().unwrap();
             let relay = Relay::new(&hosts, http.clone(), plain);
@@ -1227,7 +1227,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
-    async fn worlds_travel_through_the_forum() {
+    async fn worlds_travel_through_the_site() {
         let stand = Stand::new(lines).await;
         let port = stand.port;
         // Two games at once, each with its own connection.
@@ -1280,7 +1280,7 @@ mod tests {
     /// guest, each of them answered. Tells the way there and back and the requests it took.
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
-    async fn a_game_is_played_through_the_forum() {
+    async fn a_game_is_played_through_the_site() {
         let secs = std::env::var("RELAY_TEST_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(30u64);
         let stand = Stand::new(echo).await;
         play(&stand, secs).await;

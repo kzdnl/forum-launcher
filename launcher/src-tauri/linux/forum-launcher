@@ -1,0 +1,4 @@
+#!/bin/sh
+# The launcher was called so before 2.1.0. Its last update of that name starts itself anew from
+# here, and a shortcut the player has made may still lead here.
+exec /usr/bin/mclauncher "$@"

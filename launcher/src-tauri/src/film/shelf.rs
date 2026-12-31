@@ -27,17 +27,19 @@ use crate::safepath::storable_name;
 use crate::storage::free_space;
 
 /// The folder of films among the videos of the player.
-const FOLDER: &str = "Forum Minecraft";
+const FOLDER: &str = "mcDev";
+/// The same before 2.1.0: what the player has filmed stays there and is found there.
+const FORMER: &str = "Forum Minecraft";
 /// A file of the player's own is named so, with its number.
 const OWN: &str = "own:";
 /// Words said into the microphone for a film; the launcher keeps them itself.
 const VOICE: &str = "voice:";
-/// Music from the forum (tunes.rs).
+/// Music from the site (tunes.rs).
 const MUSIC: &str = "music:";
 /// Files a phone has lent us are copied into this folder: Android gives them for a while only.
 const LENT: &str = "lent";
 /// A film that is being put together; it gets its name when it is whole.
-const PART: &str = ".forum-part";
+const PART: &str = ".mcdev-part";
 /// No page asks for more at once.
 const MOST: u32 = 16 << 20;
 /// An encoder that has brought the camera down gets another chance after so long: drivers are mended.
@@ -180,7 +182,8 @@ impl Shelf {
     /// Where a film may lie: the folder of the player's choice, the usual one, and the launcher's
     /// own, which is taken when Windows guards the others from programs.
     fn folders(&self) -> Vec<PathBuf> {
-        let mut all: Vec<PathBuf> = self.kept().folder.into_iter().chain([self.videos.join(FOLDER), self.root.join("films")]).collect();
+        let former = Some(self.videos.join(FORMER)).filter(|old| old.is_dir());
+        let mut all: Vec<PathBuf> = self.kept().folder.into_iter().chain([self.videos.join(FOLDER)]).chain(former).chain([self.root.join("films")]).collect();
         let mut seen = Vec::new();
         all.retain(|p| !seen.contains(p) && {
             seen.push(p.clone());
@@ -263,7 +266,7 @@ impl Shelf {
         for file in self.folders().iter().flat_map(|f| fs::read_dir(f).into_iter().flatten().flatten()) {
             let (path, Ok(meta)) = (file.path(), file.metadata()) else { continue };
             let Some(name) = path.file_name().and_then(|n| n.to_str()).filter(|_| meta.is_file()).map(str::to_owned) else { continue };
-            if name.ends_with(PART) {
+            if name.ends_with(PART) || name.ends_with(".forum-part") {
                 // Left by a launcher that was closed in the middle.
                 if !held(&MAKING).values().any(|m| m.part == path) && meta.modified().is_ok_and(|t| t.elapsed().is_ok_and(|e| e > Duration::from_secs(3600))) {
                     let _ = fs::remove_file(&path);
@@ -430,7 +433,7 @@ impl Shelf {
     pub fn start(&self) -> super::door::Start {
         let kept = self.kept();
         let skip = kept.skip.into_iter().filter(|(_, at)| now() < at + SULK).map(|(name, _)| name).collect();
-        super::door::Start { films: self.place(), temp: std::env::temp_dir().join("forum-film"), skip, voice: kept.voice }
+        super::door::Start { films: self.place(), temp: std::env::temp_dir().join("mcdev-film"), skip, voice: kept.voice }
     }
 
     /// This encoder has brought the camera down.
@@ -490,7 +493,7 @@ pub async fn film_voice(app: AppHandle, id: Option<String>) -> Result<()> {
     heavy(move || shelf.change(|k| k.voice = id.filter(|id| id.len() < 400))).await
 }
 
-/// How large a file of a film is. Music is brought from the forum for it.
+/// How large a file of a film is. Music is brought from the site for it.
 #[tauri::command]
 pub async fn film_size(app: AppHandle, state: State<'_, crate::AppState>, name: String) -> Result<u64> {
     let shelf = Shelf::of(&app)?;

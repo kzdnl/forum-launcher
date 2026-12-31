@@ -12,6 +12,7 @@ pub fn mark(id: Option<String>) -> Option<String> {
         return None;
     }
     Some(hex::encode(Sha256::digest(
+        // Never another word: with it every device would be a new one for the site.
         format!("forum-launcher-device:{id}").as_bytes(),
     )))
 }

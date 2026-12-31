@@ -68,6 +68,7 @@ pub fn readable(path: &Path) -> bool {
 
 fn plain(usual: &Path, shared: &Path) -> Option<PathBuf> {
     let name = hex::encode(Sha256::digest(usual.to_string_lossy().to_lowercase().as_bytes()));
+    // The name of the first launchers: the builds and the worlds of such players lie there.
     let dir = shared.join(format!("ForumLauncher-{}", &name[..12]));
     if !shared.is_absolute() || !readable(&dir) {
         return None;

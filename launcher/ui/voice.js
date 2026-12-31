@@ -1,6 +1,6 @@
 "use strict";
 // Voice rooms and calls between launchers. Audio goes peer to peer over WebRTC;
-// the forum only passes connection offers between signed-in players. They travel
+// the site only passes connection offers between signed-in players. They travel
 // through the launcher's forum gate: a long poll brings what others sent, short
 // posts deliver ours in batches.
 (() => {
@@ -82,7 +82,7 @@
   }
   function body() {
     if (!linked())
-      return `<div class="stack"><div class="empty">${art("headset")}<p>Голосовой чат и звонки доступны после привязки аккаунта форума.</p></div><button class="btn primary wide" data-voice="account">${icon("link")}Привязать аккаунт</button></div>`;
+      return `<div class="stack"><div class="empty">${art("headset")}<p>Голосовой чат и звонки доступны после привязки аккаунта mcDev.</p></div><button class="btn primary wide" data-voice="account">${icon("link")}Привязать аккаунт</button></div>`;
     if (!supported())
       return `<div class="empty">${art("headset")}<p>Системный браузерный движок на этом устройстве не умеет передавать звук. Обновите WebView2 в Windows, саму систему на Mac или Android System WebView на телефоне. В Linux голосовой чат есть не в каждой системе: он зависит от сборки WebKitGTK.</p></div>`;
     if (v.room) {
@@ -92,7 +92,7 @@
       return `<section class="panel stack voice-room"><span class="eyebrow">${waiting ? "Вызов" : "Комната"}</span>${
         waiting
           ? `<div class="pair-wait"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Звоним ${e(v.outgoing.name)}…</div>`
-          : `<div class="actions spread"><span class="room-code" aria-label="Код комнаты ${e(v.room)}">${e(v.room)}</span><span class="actions"><button class="icon-btn" data-voice="copy-code" aria-label="Скопировать код">${icon("copy")}</button><button class="icon-btn" data-voice="copy-link" aria-label="Скопировать приглашение">${icon("link")}</button></span></div><p class="voice-note">${linking ? "Связь с форумом прервалась — возвращаемся в комнату…" : "Отправьте код другу: он введёт его в своём лаунчере."}</p>`
+          : `<div class="actions spread"><span class="room-code" aria-label="Код комнаты ${e(v.room)}">${e(v.room)}</span><span class="actions"><button class="icon-btn" data-voice="copy-code" aria-label="Скопировать код">${icon("copy")}</button><button class="icon-btn" data-voice="copy-link" aria-label="Скопировать приглашение">${icon("link")}</button></span></div><p class="voice-note">${linking ? "Связь с mcDev прервалась — возвращаемся в комнату…" : "Отправьте код другу: он введёт его в своём лаунчере."}</p>`
       }</section><div class="member-list" aria-live="polite">${memberRow(v.self || {}, true)}${others.map((p) => memberRow(p, false)).join("")}</div>${others.length >= 7 ? '<p class="voice-note">В комнате до 8 участников.</p>' : ""}`;
     }
     const friends = v.friends
@@ -100,9 +100,9 @@
       .join("");
     return `<div class="stack"><button class="btn primary wide" data-voice="create">${icon("plus")}Создать комнату</button>
       <form class="stack voice-form" id="voice-join"><label for="voice-code">Войти по коду</label><div class="actions"><input id="voice-code" class="room-input" name="code" required maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123"><button class="btn">Войти</button></div></form>
-      <form class="stack voice-form" id="voice-call"><label for="voice-user">Позвонить другу</label><div class="actions"><input id="voice-user" name="user" required maxlength="50" autocomplete="off" spellcheck="false" placeholder="Имя на форуме"><button class="btn">${icon("phone")}Позвонить</button></div></form>
+      <form class="stack voice-form" id="voice-call"><label for="voice-user">Позвонить другу</label><div class="actions"><input id="voice-user" name="user" required maxlength="50" autocomplete="off" spellcheck="false" placeholder="Имя на mcDev"><button class="btn">${icon("phone")}Позвонить</button></div></form>
       ${friends ? `<h3>Друзья</h3><div class="member-list">${friends}</div>` : ""}
-      <p class="voice-note">Друзья — игроки, принявшие вашу заявку на форуме или в лаунчере. Им можно звонить, и они видят, что вы в сети.</p>
+      <p class="voice-note">Друзья — игроки, принявшие вашу заявку на mcDev или в лаунчере. Им можно звонить, и они видят, что вы в сети.</p>
       <p class="voice-note">Звук идёт напрямую между лаунчерами, поэтому собеседники видят IP-адреса друг друга.</p></div>`;
   }
   function foot() {
@@ -385,7 +385,7 @@
       }
     }
   }
-  // hangUp closes the connection on the forum too, so friends see us leave at once.
+  // hangUp closes the connection on the site too, so friends see us leave at once.
   function hangUp() {
     const conn = v.conn;
     v.conn = "";
@@ -412,7 +412,7 @@
       if (room) leaveRoom(false);
       return;
     }
-    // All launchers lose the line at once when the forum is updated: they come back apart. The
+    // All launchers lose the line at once when the site is updated: they come back apart. The
     // way into friends' worlds hangs on it, so only a long silence makes the tries rare.
     const wait = Math.min(room || v.retry < 12 ? 10000 : 60000, 1000 * 2 ** Math.min(6, v.retry++)) * (0.6 + Math.random() * 0.8);
     pause(wait).then(async () => {
@@ -625,7 +625,7 @@
   // From the game the panel stays as it is: the player looks at the game, not at the launcher.
   async function call(name, quiet = false) {
     name = String(name || "").trim();
-    if (!name || name.length > 50) throw Error("Укажите имя друга на форуме");
+    if (!name || name.length > 50) throw Error("Укажите имя друга на mcDev");
     v.open ||= !quiet;
     await enter({ t: "call", user: name }, { name });
     clearTimeout(v.outgoingTimer);
@@ -685,7 +685,7 @@
         await navigator.clipboard.writeText(v.room);
         return toast("Код комнаты скопирован");
       case "copy-link":
-        await navigator.clipboard.writeText(`Заходи в голосовой чат Forum Launcher: forumcraft://voice/${v.room} (код ${v.room})`);
+        await navigator.clipboard.writeText(`Заходи в голосовой чат mcLauncher: mcdev://voice/${v.room} (код ${v.room})`);
         return toast("Приглашение скопировано");
       case "call":
         return call(b.dataset.name);
@@ -779,7 +779,7 @@
       if (v.asked) window.voice.presence();
     },
     connected: () => !!v.conn,
-    // Whether the game that is open has Forum Client in it and listens.
+    // Whether the game that is open has mcDev Client in it and listens.
     playing: () => !!v.conn && v.game,
     send(m) {
       send(m);

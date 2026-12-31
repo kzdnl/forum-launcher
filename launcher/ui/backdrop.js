@@ -2,7 +2,7 @@
 /* ——— Lobby backdrops ———
    The lobby and the dressing room stand in a place photographed in the game itself, all
    round, at several hours (tools/scenery): a lake shore with a farm, cherries and a
-   waterfall. The view turns slowly around the player. The skies of Forum Visuals stand
+   waterfall. The view turns slowly around the player. The skies of mcDev Visuals stand
    over the same shore, just as they look in the game. A launcher with no saved choice
    opens on the sunset by the lake.
    The player stands on a platform that suits the place, unless a platform of one's own is
@@ -138,7 +138,7 @@ const backdrop = (() => {
   // A little block in the platform's colours, a pixel brighter on top.
   const block = (id = stand()) => px.art((STANDS.find((x) => x.id === id) || STANDS[0]).block);
   // The pictures of the four hours lie in the launcher; the other places, the skies and the
-  // land that is cut out for them come from the forum and stay in the cache.
+  // land that is cut out for them come from the site and stay in the cache.
   const site = () => window.forumAssetOrigin || SITE;
   function pictures(b, small) {
     if (b.scene?.startsWith("lake-")) return [["scene-land", `art/scene/${b.scene}${small ? "-s" : ""}.webp`]];
@@ -168,7 +168,7 @@ const backdrop = (() => {
     return `<span class="falling" data-kind="${kind}">${html}</span>`;
   }
 
-  /** A sky of Forum Visuals over the shore, or the game's own sky: a picture of a card. */
+  /** A sky of mcDev Visuals over the shore, or the game's own sky: a picture of a card. */
   const view = (theme, hour, cls = "") => {
     const b = /^[a-z]+$/.test(theme || "") ? BACKDROPS.find((x) => x.id === `sky:${theme}`) || { id: `sky:${theme}`, light: hour, from: 150 } : { scene: `lake-${hour}`, light: hour, from: 60 };
     return `<span class="scene-view ${cls}" data-light="${b.light}">${track(b, !/hub-sky|dialog-sky/.test(cls))}</span>`;
@@ -256,7 +256,7 @@ const backdrop = (() => {
   return { apply, html, view, picker, standPicker, choose, chooseStand, step, stand, block, light, title, tone, still };
 })();
 
-// Without the forum a sky cannot come: the shore stays, whole, as the launcher has it.
+// Without the site a sky cannot come: the shore stays, whole, as the launcher has it.
 document.addEventListener(
   "error",
   (ev) => {

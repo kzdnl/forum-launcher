@@ -28,7 +28,7 @@ use tauri::{AppHandle, Emitter, State};
 
 type Result<T> = net::Result<T, Stop>;
 
-/// The forum takes no longer list, and the largest packs have fewer.
+/// The site takes no longer list, and the largest packs have fewer.
 const MOST: usize = 800;
 /// Mods looked for by their id, one by one, when nobody has published their files.
 const NAMED: usize = 20;
@@ -59,7 +59,7 @@ impl Need {
     }
 }
 
-/// A friend's world as the forum tells of it.
+/// A friend's world as the site tells of it.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct World {
@@ -202,7 +202,7 @@ fn digest(path: &Path) -> Option<String> {
 }
 
 /// The mods of a game that both sides of its world need. What only draws something for the player,
-/// Forum Client among them, stays out, and so does what a server does alone.
+/// mcDev Client among them, stays out, and so does what a server does alone.
 pub fn kit(dir: &Path, loader: &str) -> Vec<Need> {
     let mut all: Vec<Need> = shelf(dir)
         .into_iter()
@@ -527,7 +527,7 @@ mod tests {
         assert_eq!((kit[0].version.as_str(), kit[0].name.as_str(), &kit[0].sha512, kit[0].adds), ("6.0", "Mod create", &sum, true));
         // The digest of a file the player has put in is counted.
         assert_eq!(kit[1].sha512, digest(&dir.join(".minecraft/mods/api.jar")).unwrap());
-        // What the forum gets and gives back is the same.
+        // What the site gets and gives back is the same.
         assert_eq!(serde_json::from_str::<Vec<Need>>(&serde_json::to_string(&kit).unwrap()).unwrap(), kit);
     }
 

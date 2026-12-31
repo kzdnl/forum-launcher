@@ -89,7 +89,7 @@ fn build_part(path: &str) -> bool {
         .any(|folder| path.strip_prefix(folder).is_some_and(|name| !name.is_empty() && !name.contains('/')))
 }
 
-/// Asks the forum for a file by its hash and, when nobody has it, for the newest release
+/// Asks the site for a file by its hash and, when nobody has it, for the newest release
 /// of its project for this game and loader, or for the very release another mod names as the
 /// one it needs. None when there is none of them.
 async fn look_for(
@@ -125,7 +125,7 @@ async fn look_for(
     let sound = found.sha512.len() == 128 && found.sha512.bytes().all(|c| c.is_ascii_hexdigit());
     Ok(Some(found).filter(|_| sound))
 }
-/// Downloads a file the forum found, from the forum's relay or its own host.
+/// Downloads a file the site found, from the site's relay or its own host.
 pub async fn bring(client: &Client, found: &Replacement, path: &Path, cache: &Path, meter: Option<&net::Meter<'_>>) -> Result<()> {
     let cdn = Url::parse(&found.url).map_err(error)?;
     let relay = net::upstream(&cdn).ok_or("Неверный адрес замены")?;
@@ -136,7 +136,7 @@ pub async fn bring(client: &Client, found: &Replacement, path: &Path, cache: &Pa
     };
     net::download(client, &[relay, cdn], path, artifact, None, cache, meter).await
 }
-/// Asks the forum for a mod by the id the game calls it, in the versions that would do. It may
+/// Asks the site for a mod by the id the game calls it, in the versions that would do. It may
 /// guess the project wrong: the jar itself tells whether it is the one.
 pub async fn by_id(
     progress: &Progress,
@@ -156,10 +156,10 @@ pub async fn by_id(
         answer => answer.map(Some),
     }
 }
-/// A pack file none of its sources delivered: the forum looks for the same file by its
+/// A pack file none of its sources delivered: the site looks for the same file by its
 /// hash, then for the newest release of its project for this game and loader. Returns
 /// the paths the file now has, or None when there is no replacement, so the pack
-/// installs without it. A failure to reach the forum stays an error: the install can
+/// installs without it. A failure to reach the site stays an error: the install can
 /// be continued later, and nothing is skipped because of a dropped connection.
 async fn replace(
     progress: &Progress,
@@ -193,7 +193,7 @@ async fn replace(
         placed
     };
     match bring(client, &found, &placed[0], cache, None).await {
-        // The forum knows the file, but nobody gives its bytes any more.
+        // The site knows the file, but nobody gives its bytes any more.
         Err(stop) if stop.kind == Kind::Unavailable => return Ok(None),
         done => done?,
     }
@@ -221,7 +221,7 @@ struct Release {
     sha512: String,
     #[serde(default)]
     sha256: String,
-    /// Original addresses of the same bytes, used when the forum cannot deliver.
+    /// Original addresses of the same bytes, used when the site cannot deliver.
     #[serde(default)]
     sources: Vec<String>,
     #[serde(default)]
@@ -252,7 +252,7 @@ struct Catalog {
 struct Project {
     id: u64,
     title: String,
-    /// The loaders its releases are for; empty when the forum does not know.
+    /// The loaders its releases are for; empty when the site does not know.
     #[serde(default, deserialize_with = "names_or_empty")]
     platforms: Vec<String>,
 }
@@ -932,7 +932,7 @@ async fn install_pack(
                 let mut url = net::site_url(&file.url)?;
                 url.query_pairs_mut().append_pair("member", &hash);
                 // The pack index names the original hosts of every file: the launcher
-                // uses them when the forum cannot deliver one.
+                // uses them when the site cannot deliver one.
                 let artifact = net::Artifact {
                     size,
                     sha512: &hash,
@@ -1444,7 +1444,7 @@ async fn install_into(
     for map in maps {
         let dest = safe_child(
             &saves,
-            &format!("forum-{}-{}", req.resource, &profiles::random_id()[..16]),
+            &format!("mcdev-{}-{}", req.resource, &profiles::random_id()[..16]),
         )?;
         if let Err(e) = unheld(|| fs::rename(&map, &dest)) {
             for (from, to) in moved.into_iter().rev() {
@@ -1594,7 +1594,7 @@ async fn add_file(
                     Err(stop) => return Err(stop),
                 }
             }
-            // The catalog has no such mod or no release for this game: the forum asks its source, at
+            // The catalog has no such mod or no release for this game: the site asks its source, at
             // last for the very release the author named, whose own page may tell fewer games.
             let mut found = None;
             for loader in runs(&profile) {
@@ -2134,7 +2134,7 @@ pub fn blamed(root: &Path, id: &str) -> Result<Vec<Blamed>> {
     Ok(if named.is_empty() { files(crate::remedy::behind(&dir, &log), true) } else { named })
 }
 
-/// Brings the very file a build had, by its digest; false when the forum does not have it.
+/// Brings the very file a build had, by its digest; false when the site does not have it.
 pub async fn bring_back(progress: &Progress, client: &Client, root: &Path, p: &Profile, file: &str, digest: &str, token: Option<&str>) -> bool {
     let bring_it = async {
         let dir = profiles::profile_dir(root, &p.id)?;
@@ -2171,7 +2171,7 @@ pub async fn newer_loader(progress: &Progress, client: &Client, root: &Path, id:
 }
 
 /// Mods the game would not start without, by the ids it named: one the player switched
-/// off is switched on, and for the rest the forum finds the newest release for this game
+/// off is switched on, and for the rest the site finds the newest release for this game
 /// and loader. With `newer` the mod is there in a version another one does not accept, and
 /// the newest release that suits it takes its place. Each comes with the versions that would do.
 /// Returns the ids that are in place now.
@@ -2219,7 +2219,7 @@ pub async fn supply(
             progress(format!("Установка {name}").into());
             let jar = safe_child(&staged, &name)?;
             bring(client, &found, &jar, &root.join("objects"), None).await?;
-            // The forum guesses the project by the id, and the jar itself tells whether it is the one.
+            // The site guesses the project by the id, and the jar itself tells whether it is the one.
             let same = present.is_some_and(|old| profiles::same_file(old, &jar).unwrap_or(false));
             if same || !brings(&jar).contains(id) {
                 fs::remove_file(&jar)?;
@@ -2289,7 +2289,7 @@ mod tests {
         assert!(kotlin.foreign(&on("fabric", "26.3")) && !kotlin.foreign(&on("neoforge", "26.3")));
         let api = of(r#"{"id":6077,"title":"Fabric API","platforms":["Fabric"]}"#);
         assert!(api.foreign(&on("neoforge", "1.21.1")) && !api.foreign(&on("quilt", "1.21.1")));
-        // What the forum does not know is asked for as before.
+        // What the site does not know is asked for as before.
         for text in [r#"{"id":1,"title":"A"}"#, r#"{"id":1,"title":"A","platforms":null}"#, r#"{"id":1,"title":"A","platforms":[]}"#] {
             assert!(!of(text).foreign(&on("fabric", "1.21.1")));
         }
@@ -2778,12 +2778,12 @@ mod tests {
     #[test]
     #[ignore = "Uses a real public forum release and a private QA directory"]
     fn install_live_pack() {
-        let root = PathBuf::from(std::env::var_os("FORUM_PACK_QA").expect("isolated QA directory"));
+        let root = PathBuf::from(std::env::var_os("MCDEV_PACK_QA").expect("isolated QA directory"));
         fs::create_dir_all(root.join("profiles")).unwrap();
         tauri::async_runtime::block_on(async {
             let client = net::client().unwrap();
-            // FORUM_PACK_ID picks another public modpack from the catalog.
-            let id = std::env::var("FORUM_PACK_ID")
+            // MCDEV_PACK_ID picks another public modpack from the catalog.
+            let id = std::env::var("MCDEV_PACK_ID")
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(227038);

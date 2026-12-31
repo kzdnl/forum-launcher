@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">"Forum Launcher"</string>
-    <string name="main_activity_title">"Forum Launcher"</string>
+    <string name="app_name">"mcLauncher"</string>
+    <string name="main_activity_title">"mcLauncher"</string>
     <string name="music_access">"Музыка в игре"</string>
     <string name="game_title">"Minecraft"</string>
 </resources>

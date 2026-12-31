@@ -11,10 +11,14 @@
 # launcher of macOS is compiled on Linux: a Mac only packs, signs and tries it. A step that fails does not stop the
 # ones after it, and one run tells everything; the job still ends as failed.
 #
+# Before 2.1.0 the launcher was «Forum Launcher». Its last update looks inside the packages for the
+# former names, so the archive of Windows and the image of macOS are made in that form too, and every
+# system tries the way from the old name to the new one (launcher/src-tauri/src/former.rs).
+#
 # The run pages need a GitHub login. The jobs
-# report their start and result to the forum's /healthz with a
+# report their start and result to the /healthz of the site with a
 # plain GET: run, job, step outcomes and the last log lines, nothing secret.
-# The requests land in the forum's nginx log ("ci=launcher"), which shows
+# The requests land in the log of the site ("ci=launcher"), which shows
 # whether jobs start at all and where a build stops.
 name: Launcher packages
 
@@ -32,7 +36,7 @@ env:
   TAURI_CLI_VERSION: 2.13.0
   ZIG_VERSION: 0.17.1
   CARGO_TERM_COLOR: always
-  REPORT_URL: https://forum-minecraft.ru/healthz?ci=launcher
+  REPORT_URL: https://mcdev.su/healthz?ci=launcher
 
 jobs:
   windows:
@@ -47,7 +51,7 @@ jobs:
     steps:
       - name: Report the start
         run: |
-          try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -UserAgent forum-launcher-ci -Uri "$($env:REPORT_URL)&run=$($env:GITHUB_RUN_ID).$($env:GITHUB_RUN_ATTEMPT)&job=windows&stage=start&sha=$($env:GITHUB_SHA)" | Out-Null } catch { "report failed: $_" }
+          try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -UserAgent mclauncher-ci -Uri "$($env:REPORT_URL)&run=$($env:GITHUB_RUN_ID).$($env:GITHUB_RUN_ATTEMPT)&job=windows&stage=start&sha=$($env:GITHUB_SHA)" | Out-Null } catch { "report failed: $_" }
 
       # The runner's Git would turn LF into CRLF: keep the files as committed,
       # like the earlier zips.
@@ -82,37 +86,37 @@ jobs:
         id: pack
         run: |
           $ErrorActionPreference = 'Stop'
-          # Same layout as the earlier releases: one Forum-Launcher folder with the
-          # program, its README and the licence files, so players' shortcuts keep working.
-          $files = @{
-            'Forum-Launcher/Forum Launcher.exe' = (Resolve-Path launcher/src-tauri/target/release/forum-launcher.exe).Path
-            'Forum-Launcher/LICENSE' = (Resolve-Path launcher/LICENSE).Path
-            'Forum-Launcher/NOTICE' = (Resolve-Path launcher/NOTICE).Path
-            'Forum-Launcher/README.md' = (Resolve-Path launcher/README.md).Path
-          }
+          $program = (Resolve-Path launcher/src-tauri/target/release/mclauncher.exe).Path
+          $papers = @{}
+          foreach ($name in 'LICENSE', 'NOTICE', 'README.md') { $papers[$name] = (Resolve-Path "launcher/$name").Path }
           $licenses = (Resolve-Path launcher/licenses).Path
           Get-ChildItem $licenses -File -Recurse | ForEach-Object {
-            $files['Forum-Launcher/licenses/' + $_.FullName.Substring($licenses.Length + 1).Replace('\', '/')] = $_.FullName
+            $papers['licenses/' + $_.FullName.Substring($licenses.Length + 1).Replace('\', '/')] = $_.FullName
           }
           $out = Join-Path $PWD 'out'
           New-Item -ItemType Directory -Force $out | Out-Null
-          $zip = Join-Path $out 'Forum-Launcher-Windows-x64.zip'
           Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
-          try {
-            foreach ($name in $files.Keys | Sort-Object) {
+          # One folder with the program, its README and the licence files. The second archive is the
+          # same under the names that a launcher before 2.1.0 looks for in its update.
+          function New-Package([string]$file, [string]$folder, [string]$exe) {
+            $archive = [System.IO.Compression.ZipFile]::Open((Join-Path $out $file), 'Create')
+            try {
               # Entry names are written with '/', so every unzip tool sees the licenses folder.
-              [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $files[$name], $name, 'Optimal')
+              [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $program, "$folder/$exe", 'Optimal')
+              foreach ($name in $papers.Keys | Sort-Object) {
+                [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $papers[$name], "$folder/$name", 'Optimal')
+              }
+            } finally {
+              $archive.Dispose()
             }
-          } finally {
-            $archive.Dispose()
           }
+          New-Package 'mcLauncher-Windows-x64.zip' 'mcLauncher' 'mcLauncher.exe'
+          New-Package 'Forum-Launcher-Windows-x64.zip' 'Forum-Launcher' 'Forum Launcher.exe'
           # The installer is the same program: it installs itself when «setup» is in its name.
-          $setup = Join-Path $out 'Forum-Launcher-Setup.exe'
-          Copy-Item launcher/src-tauri/target/release/forum-launcher.exe $setup
-          foreach ($file in $zip, $setup) {
-            $sum = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
-            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "- $(Split-Path $file -Leaf): $sum"
+          Copy-Item $program (Join-Path $out 'mcLauncher-Setup.exe')
+          foreach ($file in Get-ChildItem $out -File) {
+            $sum = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "- $($file.Name): $sum"
           }
 
       - name: Install with the installer
@@ -120,7 +124,7 @@ jobs:
         run: |
           $version = (Get-Content launcher/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           try {
-            & launcher/tools/try-setup.ps1 -Setup out/Forum-Launcher-Setup.exe -Version $version -Shots shots 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $env:LOG -Append
+            & launcher/tools/try-setup.ps1 -Setup out/mcLauncher-Setup.exe -Bridge out/Forum-Launcher-Windows-x64.zip -Version $version -Shots shots 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $env:LOG -Append
           } catch {
             "$_" | Tee-Object -FilePath $env:LOG -Append
             exit 1
@@ -131,8 +135,9 @@ jobs:
         with:
           name: package-windows
           path: |
+            out/mcLauncher-Windows-x64.zip
+            out/mcLauncher-Setup.exe
             out/Forum-Launcher-Windows-x64.zip
-            out/Forum-Launcher-Setup.exe
           compression-level: 0
           if-no-files-found: error
           retention-days: 30
@@ -157,7 +162,7 @@ jobs:
           if (Test-Path $env:LOG) { $tail = ((Get-Content $env:LOG -Tail 12) | ForEach-Object { if ($_.Length -gt 160) { $_.Substring(0, 160) } else { $_ } }) -join ' | ' }
           if ($tail.Length -gt 900) { $tail = $tail.Substring($tail.Length - 900) }
           $query = 'result=' + [uri]::EscapeDataString($env:RESULT) + '&steps=' + [uri]::EscapeDataString($env:STEPS) + '&tail=' + [uri]::EscapeDataString($tail)
-          try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -UserAgent forum-launcher-ci -Uri "$($env:REPORT_URL)&run=$($env:GITHUB_RUN_ID).$($env:GITHUB_RUN_ATTEMPT)&job=windows&stage=end&$query" | Out-Null } catch { "report failed: $_" }
+          try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -UserAgent mclauncher-ci -Uri "$($env:REPORT_URL)&run=$($env:GITHUB_RUN_ID).$($env:GITHUB_RUN_ATTEMPT)&job=windows&stage=end&$query" | Out-Null } catch { "report failed: $_" }
 
   macos-parts:
     name: Compile for macOS
@@ -170,7 +175,7 @@ jobs:
       LOG: build-macos-parts.log
     steps:
       - name: Report the start
-        run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-parts&stage=start&sha=$GITHUB_SHA" || true
+        run: curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-parts&stage=start&sha=$GITHUB_SHA" || true
 
       - uses: actions/checkout@v7
         with:
@@ -214,7 +219,7 @@ jobs:
         run: |
           tail=$(tail -n 12 "$LOG" 2>/dev/null | tr -d '\r' | cut -c1-160 | paste -sd'|' - | tail -c 900)
           query=$(jq -rn --arg r "${{ job.status }}" --arg t "$tail" '"result=\($r|@uri)&tail=\($t|@uri)"')
-          curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-parts&stage=end&$query" || true
+          curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-parts&stage=end&$query" || true
 
   macos:
     name: macOS image on ${{ matrix.name }}
@@ -236,10 +241,10 @@ jobs:
     env:
       LOG: build-macos-${{ matrix.name }}.log
       SHOTS: shots/macos-${{ matrix.name }}
-      FORUM_TESTS: ${{ github.workspace }}/parts/forum-launcher-tests-${{ matrix.processor }}
+      MCDEV_TESTS: ${{ github.workspace }}/parts/mclauncher-tests-${{ matrix.processor }}
     steps:
       - name: Report the start
-        run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-${{ matrix.name }}&stage=start&sha=$GITHUB_SHA" || true
+        run: curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-${{ matrix.name }}&stage=start&sha=$GITHUB_SHA" || true
 
       - uses: actions/checkout@v7
         with:
@@ -262,7 +267,7 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          (cd launcher/src-tauri && "$FORUM_TESTS") 2>&1 | tee -a "$LOG"
+          (cd launcher/src-tauri && "$MCDEV_TESTS") 2>&1 | tee -a "$LOG"
 
       - name: Build the image
         id: build
@@ -273,7 +278,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: package-macos-${{ matrix.name }}
-          path: out/Forum-Launcher-macOS.dmg
+          path: |
+            out/mcLauncher-macOS.dmg
+            out/Forum-Launcher-macOS.dmg
           compression-level: 0
           if-no-files-found: error
           retention-days: 30
@@ -287,17 +294,17 @@ jobs:
           set -eo pipefail
           exec > >(tee -a "$LOG") 2>&1
           mkdir -p "$SHOTS" volume
-          hdiutil attach -nobrowse -readonly -mountpoint volume out/Forum-Launcher-macOS.dmg
-          ditto "volume/Forum Launcher.app" "/Applications/Forum Launcher.app"
+          hdiutil attach -nobrowse -readonly -mountpoint volume out/mcLauncher-macOS.dmg
+          ditto volume/mcLauncher.app /Applications/mcLauncher.app
           hdiutil detach volume
-          program="/Applications/Forum Launcher.app/Contents/MacOS/forum-launcher"
-          codesign --verify --deep --strict "/Applications/Forum Launcher.app"
-          open "/Applications/Forum Launcher.app"
+          program=/Applications/mcLauncher.app/Contents/MacOS/mclauncher
+          codesign --verify --deep --strict /Applications/mcLauncher.app
+          open /Applications/mcLauncher.app
           sleep 45
           screencapture -x "$SHOTS/launcher.png" || true
           first=$(pgrep -f "$program")
           echo "the launcher is open: $first"
-          arch -x86_64 "$program" forumcraft://settings &
+          arch -x86_64 "$program" mcdev://settings &
           second=$!
           sleep 15
           if kill -0 "$second" 2>/dev/null; then echo "a second launcher stayed open"; exit 1; fi
@@ -311,26 +318,54 @@ jobs:
           kill -0 "$second"
           kill "$second"
           ls "$HOME/Library/Application Support/ru.forumminecraft.launcher"
-          if ls "$HOME"/Library/Logs/DiagnosticReports/forum-launcher* 2>/dev/null; then
-            cat "$HOME"/Library/Logs/DiagnosticReports/forum-launcher* | head -c 60000 > "$SHOTS/crash.txt"
+          if ls "$HOME"/Library/Logs/DiagnosticReports/mclauncher* 2>/dev/null; then
+            cat "$HOME"/Library/Logs/DiagnosticReports/mclauncher* | head -c 60000 > "$SHOTS/crash.txt"
             exit 1
           fi
 
-      # The command of the launcher's page, with a small site of this machine in the place of the
-      # forum: over nothing, over an open launcher (it refuses) and over a former version.
+      # A launcher of the former name has put the new program into its own folder and starts it: it
+      # takes the new name, opens under it and leaves no second launcher behind.
+      - name: Take the new name after an update
+        id: renamed
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          former="/Applications/Forum Launcher.app" home=/Applications/mcLauncher.app
+          mkdir -p volume
+          hdiutil attach -nobrowse -readonly -mountpoint volume out/Forum-Launcher-macOS.dmg
+          for beside in no yes; do
+            pkill -x mclauncher || true
+            sleep 3
+            # The first time it is alone, the second time there is a launcher of today beside it.
+            [ "$beside" = yes ] || rm -rf "$home"
+            rm -rf "$former"
+            ditto "volume/Forum Launcher.app" "$former"
+            "$former/Contents/MacOS/mclauncher" mcdev://settings &
+            for _ in $(seq 40); do [ -e "$former" ] || break; sleep 2; done
+            sleep 15
+            test ! -e "$former"
+            pgrep -f "$home/Contents/MacOS/mclauncher"
+          done
+          hdiutil detach volume
+          screencapture -x "$SHOTS/renamed.png" || true
+          pkill -x mclauncher
+
+      # The command of the launcher's page, with a small site of this machine in the place of
+      # mcdev.su: over nothing, over an open launcher (it refuses) and over a former version.
       - name: Install with the command
         id: command
         continue-on-error: true
         run: |
           set -eo pipefail
           exec > >(tee -a "$LOG") 2>&1
-          home="/Applications/Forum Launcher.app" site=http://127.0.0.1:8899
-          rm -rf "$home"
+          home=/Applications/mcLauncher.app former="/Applications/Forum Launcher.app" site=http://127.0.0.1:8899
+          rm -rf "$home" "$former"
           mkdir -p site/launcher/download
-          cp out/Forum-Launcher-macOS.dmg site/launcher/download/
-          sum=$(shasum -a 256 out/Forum-Launcher-macOS.dmg | cut -d' ' -f1)
+          cp out/mcLauncher-macOS.dmg site/launcher/download/
+          sum=$(shasum -a 256 out/mcLauncher-macOS.dmg | cut -d' ' -f1)
           version=$(python3 -c 'import json; print(json.load(open("launcher/src-tauri/tauri.conf.json"))["version"])')
-          sed -e "s|@BASE@|$site|g" -e "s|@FILE@|Forum-Launcher-macOS.dmg|g" -e "s|@SHA256@|$sum|g" -e "s|@VERSION@|$version|g" \
+          sed -e "s|@BASE@|$site|g" -e "s|@FILE@|mcLauncher-macOS.dmg|g" -e "s|@SHA256@|$sum|g" -e "s|@VERSION@|$version|g" \
             internal/app/launcher-mac.sh > site/launcher/mac
           python3 -m http.server 8899 --bind 127.0.0.1 --directory site 2>/dev/null &
           server=$!
@@ -340,20 +375,22 @@ jobs:
           curl -fsSL $site/launcher/mac | bash
           sleep 40
           screencapture -x "$SHOTS/command.png" || true
-          pgrep -x forum-launcher
+          pgrep -x mclauncher
           if xattr -r "$home" | grep quarantine; then echo "macOS would stop this launcher"; exit 1; fi
           if curl -fsSL $site/launcher/mac | bash; then echo "an open launcher was replaced"; exit 1; fi
-          pkill -x forum-launcher
+          pkill -x mclauncher
           sleep 5
           touch "$home/former"
+          ditto "$home" "$former"
           curl -fsSL $site/launcher/mac | bash
           sleep 20
-          pgrep -x forum-launcher
+          pgrep -x mclauncher
           test ! -e "$home/former"
-          pkill -x forum-launcher
+          test ! -e "$former"
+          pkill -x mclauncher
 
       # A fall in native code runs nothing of ours: the next start finds the report of macOS and
-      # tells of it. The switch is off, so the journal of the forum hears nothing of this one.
+      # tells of it. The switch is off, so the journal of the site hears nothing of this one.
       - name: Fall and tell of it
         id: fall
         continue-on-error: true
@@ -364,21 +401,21 @@ jobs:
           cat "$faults/began" && echo
           grep -q shown "$faults/began"
           touch "$faults/off"
-          if [ ! -d "/Applications/Forum Launcher.app" ]; then
-            hdiutil attach -nobrowse -readonly -mountpoint volume out/Forum-Launcher-macOS.dmg
-            ditto "volume/Forum Launcher.app" "/Applications/Forum Launcher.app"
+          if [ ! -d /Applications/mcLauncher.app ]; then
+            hdiutil attach -nobrowse -readonly -mountpoint volume out/mcLauncher-macOS.dmg
+            ditto volume/mcLauncher.app /Applications/mcLauncher.app
             hdiutil detach volume
           fi
-          open "/Applications/Forum Launcher.app"
+          open /Applications/mcLauncher.app
           sleep 20
-          pkill -ABRT -x forum-launcher
+          pkill -ABRT -x mclauncher
           # macOS holds a fallen program until it has read it, and may write its report later still.
-          for _ in $(seq 90); do pgrep -x forum-launcher >/dev/null || break; sleep 2; done
+          for _ in $(seq 90); do pgrep -x mclauncher >/dev/null || break; sleep 2; done
           date; ls "$HOME/Library/Logs/DiagnosticReports" || true
-          open "/Applications/Forum Launcher.app"
+          open /Applications/mcLauncher.app
           for _ in $(seq 12); do sleep 10; [ ! -s "$faults/last" ] || break; done
           date; ls "$HOME/Library/Logs/DiagnosticReports" || true
-          pkill -x forum-launcher
+          pkill -x mclauncher
           rm "$faults/off"
           cp "$faults/last" "$SHOTS/fall.json"
           head -c 1500 "$faults/last" && echo
@@ -389,8 +426,8 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          export FORUM_IMAGE="$PWD/out/Forum-Launcher-macOS.dmg"
-          (cd launcher/src-tauri && "$FORUM_TESTS" --ignored --exact update::tests::an_image_takes_the_place_of_the_program) 2>&1 | tee -a "$LOG"
+          export MCDEV_IMAGE="$PWD/out/mcLauncher-macOS.dmg"
+          (cd launcher/src-tauri && "$MCDEV_TESTS" --ignored --exact update::tests::an_image_takes_the_place_of_the_program) 2>&1 | tee -a "$LOG"
 
       - name: Play real games
         id: games
@@ -404,11 +441,11 @@ jobs:
         id: sum
         if: always()
         env:
-          STEPS: tools=${{ steps.tools.outcome }},test=${{ steps.test.outcome }},build=${{ steps.build.outcome }},open=${{ steps.open.outcome }},command=${{ steps.command.outcome }},fall=${{ steps.fall.outcome }},update=${{ steps.update.outcome }},games=${{ steps.games.outcome }}
+          STEPS: tools=${{ steps.tools.outcome }},test=${{ steps.test.outcome }},build=${{ steps.build.outcome }},open=${{ steps.open.outcome }},renamed=${{ steps.renamed.outcome }},command=${{ steps.command.outcome }},fall=${{ steps.fall.outcome }},update=${{ steps.update.outcome }},games=${{ steps.games.outcome }}
         run: |
           tail=$(tail -n 12 "$LOG" 2>/dev/null | tr -d '\r' | cut -c1-160 | paste -sd'|' - | tail -c 900)
           query=$(jq -rn --arg r "${{ job.status }}" --arg s "$STEPS" --arg t "$tail" '"result=\($r|@uri)&steps=\($s|@uri)&tail=\($t|@uri)"')
-          curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-${{ matrix.name }}&stage=end&$query" || true
+          curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=macos-${{ matrix.name }}&stage=end&$query" || true
           echo "macos-${{ matrix.name }} $STEPS" > "steps-macos-${{ matrix.name }}.txt"
           case "$STEPS" in *failure*|*cancelled*|*skipped*) exit 1 ;; esac
 
@@ -447,7 +484,7 @@ jobs:
           } 2>&1 | tee -a "$RUNNER_TEMP/build-linux.log"
 
       - name: Report the start
-        run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=linux&stage=start&sha=$GITHUB_SHA" || true
+        run: curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=linux&stage=start&sha=$GITHUB_SHA" || true
 
       - uses: actions/checkout@v7
         with:
@@ -499,14 +536,14 @@ jobs:
             exit 1
           fi
           mkdir -p out
-          cp "${debs[0]}" out/forum-launcher-amd64.deb
-          dpkg-deb --info out/forum-launcher-amd64.deb | tee -a "$RUNNER_TEMP/build-linux.log"
-          echo "- forum-launcher-amd64.deb: $(sha256sum out/forum-launcher-amd64.deb | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+          cp "${debs[0]}" out/mclauncher-amd64.deb
+          dpkg-deb --info out/mclauncher-amd64.deb | tee -a "$RUNNER_TEMP/build-linux.log"
+          echo "- mclauncher-amd64.deb: $(sha256sum out/mclauncher-amd64.deb | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         with:
           name: package-linux
-          path: out/forum-launcher-amd64.deb
+          path: out/mclauncher-amd64.deb
           compression-level: 0
           if-no-files-found: error
           retention-days: 30
@@ -543,7 +580,7 @@ jobs:
         run: |
           tail=$(tail -n 12 "$RUNNER_TEMP/build-linux.log" 2>/dev/null | tr -d '\r' | cut -c1-160 | paste -sd'|' - | tail -c 900)
           query=$(jq -rn --arg r "${{ job.status }}" --arg s "$STEPS" --arg t "$tail" '"result=\($r|@uri)&steps=\($s|@uri)&tail=\($t|@uri)"')
-          curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=linux&stage=end&$query" || true
+          curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=linux&stage=end&$query" || true
           echo "steps=$STEPS" >> "$GITHUB_OUTPUT"
           case "$STEPS" in *failure*|*cancelled*|*skipped*) exit 1 ;; esac
     outputs:
@@ -580,16 +617,25 @@ jobs:
           mkdir -p shots
           exec > >(tee "shots/$name.log") 2>&1
           apt-get update -q
-          apt-get install -y -q --no-install-recommends ./forum-launcher-amd64.deb
-          command -v forum-launcher
-          grep -q 'x-scheme-handler/forumcraft' /usr/share/applications/*.desktop
+          # First the launcher that the site gives today, then this one over it, as the update does.
+          apt-get install -y -q --no-install-recommends curl ca-certificates
+          curl -fsS --retry 3 -A mclauncher-ci -o site.deb https://mcdev.su/launcher/download/forum-launcher-amd64.deb
+          apt-get install -y -q --no-install-recommends ./site.deb
+          apt-get install -y -q --no-install-recommends ./mclauncher-amd64.deb
+          command -v mclauncher
+          for scheme in mcdev forumcraft; do grep -q "x-scheme-handler/$scheme" /usr/share/applications/mcLauncher.desktop; done
+          test "$(ls /usr/share/applications | grep -ci launcher)" = 1
+          dpkg -S /usr/bin/forum-launcher /usr/bin/mclauncher
+          if dpkg-query -W -f '${Status}\n' forum-launcher 2>/dev/null | grep -q '^install ok installed'; then echo "the former launcher has stayed"; exit 1; fi
           apt-get install -y -q --no-install-recommends xvfb xauth imagemagick dbus
           cat > look.sh <<'LOOK'
+          # By the former name, as the update of an old launcher starts it anew.
           forum-launcher & first=$!
           sleep 40
           import -window root "$1"
           kill -0 "$first" || exit 1
-          timeout 20 forum-launcher forumcraft://settings || { echo "a second launcher stayed open"; exit 1; }
+          test "$(readlink "/proc/$first/exe")" = /usr/bin/mclauncher || { echo "the former name opens another program"; exit 1; }
+          timeout 20 mclauncher mcdev://settings || { echo "a second launcher stayed open"; exit 1; }
           kill "$first"
           LOOK
           xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- bash look.sh "shots/$name.png"
@@ -624,7 +670,7 @@ jobs:
       - name: Report the start
         env:
           RESULTS: windows=${{ needs.windows.result }},macos-parts=${{ needs.macos-parts.result }},macos=${{ needs.macos.result }},linux=${{ needs.linux.result }},open=${{ needs.linux-open.result }}
-        run: curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=deliver&stage=start&results=$RESULTS" || true
+        run: curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=deliver&stage=start&results=$RESULTS" || true
 
       - uses: actions/download-artifact@v8
         continue-on-error: true
@@ -642,7 +688,7 @@ jobs:
           OPEN_RESULT: ${{ needs.linux-open.result }}
         run: |
           mkdir -p downloaded branch
-          packages=(Forum-Launcher-Windows-x64.zip Forum-Launcher-Setup.exe Forum-Launcher-macOS.dmg forum-launcher-amd64.deb)
+          packages=(mcLauncher-Windows-x64.zip mcLauncher-Setup.exe mcLauncher-macOS.dmg mclauncher-amd64.deb Forum-Launcher-Windows-x64.zip Forum-Launcher-macOS.dmg)
           for name in "${packages[@]}" build-windows.log build-macos-parts.log build-macos-arm64.log build-macos-arm64-15.log build-macos-x86_64.log build-linux.log; do
             found=$(find downloaded -type f -name "$name" | sort | head -n 1)
             if [ -n "$found" ]; then cp "$found" "branch/$name"; fi
@@ -684,4 +730,4 @@ jobs:
         run: |
           sums=$(cat branch/SHA256SUMS 2>/dev/null | paste -sd'|' -)
           query=$(jq -rn --arg r "$RESULT" --arg p "$PUSH" --arg s "$sums" '"result=\($r|@uri)&push=\($p|@uri)&sums=\($s|@uri)"')
-          curl -sS -m 10 -o /dev/null -A forum-launcher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=deliver&stage=end&$query" || true
+          curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=deliver&stage=end&$query" || true
