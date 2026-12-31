@@ -1,6 +1,6 @@
-# Builds the launcher packages of macOS and Linux on GitHub's machines and tries them there:
-# the tests, the installation, the first window, the update and real games. Windows and Android
-# are built where the release is prepared; Windows is here to try the installer on a clean system.
+# Builds the launcher packages of all four systems from one commit on GitHub's machines and tries
+# them there: the tests, the installation, the first window, the update and real games. The package
+# of Android leaves without a signature, for its key stays where the release is prepared.
 # Start it from Actions → Launcher packages → Run workflow, or push a tag
 # named launcher-build-<anything>. Nothing reaches players from here: the
 # last job puts the packages, logs, pictures and results on the
@@ -163,6 +163,92 @@ jobs:
           if ($tail.Length -gt 900) { $tail = $tail.Substring($tail.Length - 900) }
           $query = 'result=' + [uri]::EscapeDataString($env:RESULT) + '&steps=' + [uri]::EscapeDataString($env:STEPS) + '&tail=' + [uri]::EscapeDataString($tail)
           try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -UserAgent mclauncher-ci -Uri "$($env:REPORT_URL)&run=$($env:GITHUB_RUN_ID).$($env:GITHUB_RUN_ATTEMPT)&job=windows&stage=end&$query" | Out-Null } catch { "report failed: $_" }
+
+  android:
+    name: Android apk, unsigned
+    # The SDK of Android comes with the machine, and so does the consent to its licence.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      LOG: build-android.log
+      NDK_VERSION: 27.2.12479018
+    steps:
+      - name: Report the start
+        run: curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=android&stage=start&sha=$GITHUB_SHA" || true
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install the tools
+        id: tools
+        run: |
+          set -o pipefail
+          {
+            rustup toolchain install "$RUST_VERSION" --profile minimal --target aarch64-linux-android
+            rustup default "$RUST_VERSION"
+            npm install --prefix "$RUNNER_TEMP/tauri" --no-audit --no-fund "@tauri-apps/cli@$TAURI_CLI_VERSION"
+            test -d "$ANDROID_HOME/ndk/$NDK_VERSION" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" < /dev/null | tail -n 3
+            # The runtime of SDL travels inside every published package.
+            curl -sSfL --retry 5 -A mclauncher-ci -o "$RUNNER_TEMP/published.apk" https://mcdev.su/launcher/download/mcLauncher-Android.apk
+          } 2>&1 | tee -a "$LOG"
+          echo "$RUNNER_TEMP/tauri/node_modules/.bin" >> "$GITHUB_PATH"
+          {
+            echo "JAVA_HOME=$JAVA_HOME_21_X64"
+            echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION"
+            echo "MCDEV_SDL_APK=$RUNNER_TEMP/published.apk"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the package
+        id: build
+        working-directory: launcher
+        run: |
+          set -o pipefail
+          tauri android build --ci --target aarch64 --apk 2>&1 | tee -a "../$LOG"
+
+      - name: Test the Kotlin
+        id: test
+        continue-on-error: true
+        working-directory: launcher/src-tauri/gen/android
+        run: |
+          set -o pipefail
+          ./gradlew --console=plain testUniversalReleaseUnitTest 2>&1 | tee -a "$GITHUB_WORKSPACE/$LOG"
+
+      - name: Name the package
+        id: pack
+        run: |
+          shopt -s nullglob globstar
+          apks=(launcher/src-tauri/gen/android/app/build/outputs/apk/**/*.apk)
+          if [ "${#apks[@]}" -ne 1 ]; then echo "Expected one .apk, found ${#apks[@]}" | tee -a "$LOG"; exit 1; fi
+          mkdir -p out
+          cp "${apks[0]}" out/mcLauncher-Android-unsigned.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging out/mcLauncher-Android-unsigned.apk | grep -E '^package|^application-label:|dkVersion|native-code' | tee -a "$LOG"
+          sha256sum out/*.apk | tee -a "$LOG" "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ steps.pack.outcome == 'success' }}
+        with:
+          name: package-android
+          path: out/mcLauncher-Android-unsigned.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: log-android
+          path: build-android.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Sum up
+        if: always()
+        run: |
+          tail=$(tail -n 14 "$LOG" 2>/dev/null | tr -d '\r' | cut -c1-160 | paste -sd'|' - | tail -c 900)
+          query=$(jq -rn --arg r "${{ job.status }}" --arg s "tools=${{ steps.tools.outcome }},build=${{ steps.build.outcome }},test=${{ steps.test.outcome }},pack=${{ steps.pack.outcome }}" --arg t "$tail" '"result=\($r|@uri)&steps=\($s|@uri)&tail=\($t|@uri)"')
+          curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=android&stage=end&$query" || true
+          test "${{ steps.test.outcome }}" = success
 
   macos-parts:
     name: Compile for macOS
@@ -652,7 +738,7 @@ jobs:
 
   deliver:
     name: Put the packages on the launcher-packages branch
-    needs: [windows, macos-parts, macos, linux, linux-open]
+    needs: [windows, android, macos-parts, macos, linux, linux-open]
     # Runs after failed, timed-out or cancelled builds too, so the branch always
     # shows each result and its log.
     if: ${{ always() }}
@@ -669,7 +755,7 @@ jobs:
     steps:
       - name: Report the start
         env:
-          RESULTS: windows=${{ needs.windows.result }},macos-parts=${{ needs.macos-parts.result }},macos=${{ needs.macos.result }},linux=${{ needs.linux.result }},open=${{ needs.linux-open.result }}
+          RESULTS: windows=${{ needs.windows.result }},android=${{ needs.android.result }},macos-parts=${{ needs.macos-parts.result }},macos=${{ needs.macos.result }},linux=${{ needs.linux.result }},open=${{ needs.linux-open.result }}
         run: curl -sS -m 10 -o /dev/null -A mclauncher-ci "$REPORT_URL&run=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT&job=deliver&stage=start&results=$RESULTS" || true
 
       - uses: actions/download-artifact@v8
@@ -682,6 +768,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
           PARTS_RESULT: ${{ needs.macos-parts.result }}
           MACOS_RESULT: ${{ needs.macos.result }}
           LINUX_RESULT: ${{ needs.linux.result }} ${{ needs.linux.outputs.steps }}
@@ -689,10 +776,16 @@ jobs:
         run: |
           mkdir -p downloaded branch
           packages=(mcLauncher-Windows-x64.zip mcLauncher-Setup.exe mcLauncher-macOS.dmg mclauncher-amd64.deb Forum-Launcher-Windows-x64.zip Forum-Launcher-macOS.dmg)
-          for name in "${packages[@]}" build-windows.log build-macos-parts.log build-macos-arm64.log build-macos-arm64-15.log build-macos-x86_64.log build-linux.log; do
+          for name in "${packages[@]}" build-windows.log build-android.log build-macos-parts.log build-macos-arm64.log build-macos-arm64-15.log build-macos-x86_64.log build-linux.log; do
             found=$(find downloaded -type f -name "$name" | sort | head -n 1)
             if [ -n "$found" ]; then cp "$found" "branch/$name"; fi
           done
+          # GitHub takes no file over 100 megabytes: the package of Android goes in parts.
+          apk=$(find downloaded -type f -name mcLauncher-Android-unsigned.apk | head -n 1)
+          if [ -n "$apk" ]; then
+            split -b 90M -d "$apk" branch/mcLauncher-Android-unsigned.apk.
+            ANDROID_RESULT="$ANDROID_RESULT $(sha256sum < "$apk" | cut -d' ' -f1)"
+          fi
           # What the screens showed, and the logs of the games.
           for shots in downloaded/log-*; do
             if [ -d "$shots/shots" ]; then cp -r "$shots/shots" branch/; elif [ -d "$shots" ]; then mkdir -p branch/shots && cp -r "$shots"/. branch/shots/; fi
@@ -703,6 +796,7 @@ jobs:
             echo "ref $GITHUB_REF"
             echo "run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "windows $WINDOWS_RESULT"
+            echo "android $ANDROID_RESULT"
             echo "macos-parts $PARTS_RESULT"
             echo "macos $MACOS_RESULT"
             find ../downloaded -name 'steps-macos-*.txt' -exec cat {} +
