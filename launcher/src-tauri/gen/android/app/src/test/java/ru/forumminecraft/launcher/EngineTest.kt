@@ -75,7 +75,7 @@ class EngineTest {
         val parts = source.listFiles { file -> file.isFile }!!.sortedBy { it.name }.joinToString("") { it.readText().replace("\r\n", "\n") }
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest(parts.toByteArray()).joinToString("") { "%02x".format(it) }
         assertEquals("android-runtime has changed: write the new digest here, and give GameRuntime.COMPONENTS a new name when what is unpacked has changed",
-            "components-sdl343-r6" to "580a5a3f8b98ffe9993fe5c78a23faa3bbabc4f1ef97aab762530db84dd80ebc", GameRuntime.COMPONENTS to digest)
+            "components-sdl343-r6" to "c1a9a8e5c021db241c5e6dd6bf5c7b8aba4d80680930a0baa88fc4b5f60b1103", GameRuntime.COMPONENTS to digest)
     }
 
     /** The name is written into the finished engine by prepare.py, and Sodium stops the game at the sight of the usual one. */

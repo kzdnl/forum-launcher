@@ -30,8 +30,11 @@ globalThis.forumDecor = (() => {
      same shore. light is the hour for the player and for the land under a sky; from is where
      the turn begins, in degrees; falls is what the game lets fall or fly there; tone is the
      colour taken from the place; stand is the platform that suits it. swing: the view goes there
-     and back and never as far as the seam of the picture, a quarter of the turn from its edge. */
+     and back and never as far as the seam of the picture, a quarter of the turn from its edge.
+     live: the view of mcDev itself, drawn as it goes (frontend/scene-live.mjs) by night or by day. */
   const PLACES = [
+    { id: "mcdev", tone: "#46abff", title: "mcDev at night", hint: "The sign over a sea of clouds, stars are falling", scene: "mcdev-night", live: "night", light: "night", from: 0, stand: "quartz" },
+    { id: "mcdev-day", tone: "#5aa9ff", title: "mcDev by day", hint: "The sign in the morning clouds, birds and light on the water", scene: "mcdev-day", live: "day", light: "day", from: 0, stand: "quartz" },
     { id: "dusk", tone: "#ff9d5c", title: "Sunset by the lake", hint: "The sun is behind the hill, lanterns burn in the apiary", scene: "lake-evening", light: "evening", from: 34, falls: "petals", stand: "grass" },
     { id: "dawn", tone: "#ffb38a", title: "Morning by the lake", hint: "First rays over a cherry hill", scene: "lake-dawn", light: "dawn", from: 196, falls: "petals", stand: "grass" },
     { id: "hills", tone: "#63c3ff", title: "Day by the lake", hint: "Cherries in bloom and a waterfall on the mountain", scene: "lake-day", light: "day", from: 186, falls: "petals", stand: "grass" },

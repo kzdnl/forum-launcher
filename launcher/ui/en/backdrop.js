@@ -5,7 +5,8 @@
    round, at several hours (tools/scenery): a lake shore with a farm, cherries and a
    waterfall. The view turns slowly around the player. The skies of mcDev Visuals stand
    over the same shore, just as they look in the game. A launcher with no saved choice
-   opens on the sunset by the lake.
+   opens on the view of mcDev itself: its sign over a sea of clouds at night, drawn as it
+   goes (scene.js, made of frontend/scene-live.mjs). It stands still behind the player.
    The player stands on a platform that suits the place, unless a platform of one's own is
    chosen: then it stays whatever the place. light is the hour for the player and for the
    land under a sky; from is where the turn begins, in degrees; falls is what the game
@@ -127,13 +128,17 @@ const ownPicture = (() => {
 
 const backdrop = (() => {
   const place = (id) => (id === "own" && ownPicture.now ? { title: "Your own picture", stand: "quartz", ...ownPicture.now } : BACKDROPS.find((b) => b.id === id));
-  const chosen = () => (place(s.settings.backdrop) ? s.settings.backdrop : "dusk");
+  const chosen = () => (place(s.settings.backdrop) ? s.settings.backdrop : "mcdev");
   // The platform: one's own choice, or the one that suits the background.
   const stand = (id = chosen()) => {
     const own = s.settings.stand;
     if (STANDS.some((x) => x.id === own)) return own;
-    return place(id)?.stand || "grass";
+    return suits(id);
   };
+  // The view of mcDev lies in snow as long as the site's does, from December to February, and so
+  // does what the player stands on there.
+  const winter = () => [11, 0, 1].includes(new Date().getMonth());
+  const suits = (id) => (place(id)?.live && winter() ? "snow" : place(id)?.stand || "grass");
   const light = (id = chosen()) => place(id)?.light || "evening";
   const tone = () => place(chosen()).tone;
   // A little block in the platform's colours, a pixel brighter on top.
@@ -150,8 +155,10 @@ const backdrop = (() => {
       ["scene-land", land],
     ];
   }
+  const snowy = () => (winter() ? " is-snowy" : "");
   // Two copies of a whole turn slide by one of them, so the turn never ends.
   const track = (b, small) => {
+    if (b.live) return small ? `<i class="scene-still${snowy()}" data-hour="${b.live}"></i>` : `<mc-scene class="hero-scene${snowy()}" tone="${b.live}" lay><i></i></mc-scene>`;
     const copy = `<span class="scene-copy">${pictures(b, small)
       .map(([cls, src]) => `<img class="${cls}" src="${src}" alt="" decoding="async" draggable="false">`)
       .join("")}</span>`;
@@ -205,7 +212,7 @@ const backdrop = (() => {
   // The platforms: "Под фон" follows the background, the others stay put.
   function standPicker() {
     const own = STANDS.some((x) => x.id === s.settings.stand) ? s.settings.stand : "";
-    const auto = STANDS.find((x) => x.id === place(chosen()).stand) || STANDS[0];
+    const auto = STANDS.find((x) => x.id === suits(chosen())) || STANDS[0];
     const chip = (id, x, label) => `<button type="button" class="stand-chip" data-stand="${id}" aria-pressed="${own === (id === "auto" ? "" : id)}">${px.art(x.block, "stand-cube")}<span>${label}</span></button>`;
     return `<div class="stand-grid" role="group" aria-label="Platform under the character">${chip("auto", auto, `Match the background · ${auto.title}`)}${STANDS.map((x) => chip(x.id, x, x.title)).join("")}</div>`;
   }
@@ -300,7 +307,7 @@ document.addEventListener("click", async (ev) => {
   }
   if (ev.target.closest?.("[data-own-drop]")) {
     await ownPicture.drop();
-    return backdrop.choose("dusk");
+    return backdrop.choose("mcdev");
   }
   const card = ev.target.closest?.("[data-backdrop]");
   if (card) backdrop.choose(card.dataset.backdrop);

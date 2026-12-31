@@ -666,6 +666,16 @@ const ahead = {
    connection; a player who deletes it does not get it back. A player with no other
    profile plays it straight away. */
 async function forumClientProfile() {
+  // Before 2.1.0 it was called Forum Client. A profile with a name of the player's own keeps it.
+  const former = s.profiles.find((p) => p.name === "Forum Client");
+  if (former && !s.profiles.some((p) => p.name === "mcDev Client"))
+    try {
+      await invoke("rename_profile", { id: former.id, name: "mcDev Client" });
+      await profiles();
+      if (s.tab === "home") home();
+    } catch {
+      /* The next start tries again. */
+    }
   if (saved("forum-client-profile") || s.profiles.some((p) => ["mcDev Client", "Forum Client"].includes(p.name))) return;
   try {
     const p = await invoke("create_profile", { name: "mcDev Client", game: defaultGame, loader: "fabric" });
@@ -2090,7 +2100,7 @@ function settingsView() {
     <section class="panel stack"><h3>Отчёты о запусках и ошибках</h3><label class="check"><input type="checkbox" id="fault-notes" checked> Сообщать mcDev, как прошли запуск и установка</label><p class="faint" data-css="font-size:13px">После запуска уходят версии, время загрузки и результат, при сбое ещё причина и конец журнала: так мы находим сборки, которые не открываются, без вашего обращения. Пока идёт игра, mcDev узнаёт сборку из каталога и сервер из рейтинга, чтобы учесть их время игры; адрес сервера заменён хешем. Ники, имена пользователей и миров, адреса серверов, ключи входа и чат вырезаются ещё ${s.os === "android" ? "на телефоне" : "на компьютере"}.</p><div class="actions">${btn("support", icon("headset") + "Написать в поддержку")}</div></section>
     <section class="panel stack" id="placement-panel" hidden><h3>Установка и ярлыки</h3><div id="placement" class="stack"></div></section>
     <section class="panel stack settings-wide"><h3>Место на диске</h3><div id="storage" class="stack">${skeletons(3, "row")}</div></section>
-    <section class="panel stack"><h3>О лаунчере</h3><dl class="kv"><dt>Версия</dt><dd>mcLauncher <span data-launcher-version>${e(s.release.current)}</span></dd><dt>Система</dt><dd>${e(osName(s.os))}</dd><dt>Лицензия</dt><dd>GPL-3.0</dd></dl><div class="actions">${btn("open-site", icon("globe") + "mcDev")}${btn("open-launcher-page", icon("download") + "Страница лаунчера")}${btn("licenses", icon("book") + "Лицензии")}</div><div id="about-update-slot"></div></section>
+    <section class="panel stack"><h3>О лаунчере</h3><div class="about-brand"><img alt="" src="mark.png" width="48" height="48"><span><strong>mcLauncher</strong><small>by mcDev</small></span></div><dl class="kv"><dt>Версия</dt><dd>mcLauncher <span data-launcher-version>${e(s.release.current)}</span></dd><dt>Система</dt><dd>${e(osName(s.os))}</dd><dt>Лицензия</dt><dd>GPL-3.0</dd></dl><div class="actions">${btn("open-site", icon("globe") + "mcDev")}${btn("open-launcher-page", icon("download") + "Страница лаунчера")}${btn("licenses", icon("book") + "Лицензии")}</div><div id="about-update-slot"></div></section>
   </div></div>`;
   window.voice?.listDevices($("#mic-device"));
   storagePanel();

@@ -29,8 +29,11 @@ globalThis.forumDecor = (() => {
      same shore. light is the hour for the player and for the land under a sky; from is where
      the turn begins, in degrees; falls is what the game lets fall or fly there; tone is the
      colour taken from the place; stand is the platform that suits it. swing: the view goes there
-     and back and never as far as the seam of the picture, a quarter of the turn from its edge. */
+     and back and never as far as the seam of the picture, a quarter of the turn from its edge.
+     live: the view of mcDev itself, drawn as it goes (frontend/scene-live.mjs) by night or by day. */
   const PLACES = [
+    { id: "mcdev", tone: "#46abff", title: "Ночь mcDev", hint: "Знак над морем облаков, падают звёзды", scene: "mcdev-night", live: "night", light: "night", from: 0, stand: "quartz" },
+    { id: "mcdev-day", tone: "#5aa9ff", title: "День mcDev", hint: "Знак в утренних облаках, птицы и блики на воде", scene: "mcdev-day", live: "day", light: "day", from: 0, stand: "quartz" },
     { id: "dusk", tone: "#ff9d5c", title: "Закат у озера", hint: "Солнце ушло за холм, на пасеке горят фонари", scene: "lake-evening", light: "evening", from: 34, falls: "petals", stand: "grass" },
     { id: "dawn", tone: "#ffb38a", title: "Утро у озера", hint: "Первые лучи над вишнёвым холмом", scene: "lake-dawn", light: "dawn", from: 196, falls: "petals", stand: "grass" },
     { id: "hills", tone: "#63c3ff", title: "День у озера", hint: "Вишни в цвету и водопад на горе", scene: "lake-day", light: "day", from: 186, falls: "petals", stand: "grass" },

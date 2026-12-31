@@ -667,6 +667,16 @@ const ahead = {
    connection; a player who deletes it does not get it back. A player with no other
    profile plays it straight away. */
 async function forumClientProfile() {
+  // Before 2.1.0 it was called Forum Client. A profile with a name of the player's own keeps it.
+  const former = s.profiles.find((p) => p.name === "Forum Client");
+  if (former && !s.profiles.some((p) => p.name === "mcDev Client"))
+    try {
+      await invoke("rename_profile", { id: former.id, name: "mcDev Client" });
+      await profiles();
+      if (s.tab === "home") home();
+    } catch {
+      /* The next start tries again. */
+    }
   if (saved("forum-client-profile") || s.profiles.some((p) => ["mcDev Client", "Forum Client"].includes(p.name))) return;
   try {
     const p = await invoke("create_profile", { name: "mcDev Client", game: defaultGame, loader: "fabric" });
@@ -2091,7 +2101,7 @@ function settingsView() {
     <section class="panel stack"><h3>Reports of launches and errors</h3><label class="check"><input type="checkbox" id="fault-notes" checked> Tell mcDev how launches and installations went</label><p class="faint" data-css="font-size:13px">After a launch we get the versions, the loading time and the result, and after a failure also its cause and the end of the log: this is how we find modpacks that do not open before you write to us. While you play, mcDev learns the modpack from the catalog and the server from the ranking, to count their playing time; the address of the server is replaced by a hash. Names of players, users and worlds, addresses of servers, sign-in keys and chat are cut out while still ${s.os === "android" ? "on a phone" : "on the computer"}.</p><div class="actions">${btn("support", icon("headset") + "Write to support")}</div></section>
     <section class="panel stack" id="placement-panel" hidden><h3>Installation and shortcuts</h3><div id="placement" class="stack"></div></section>
     <section class="panel stack settings-wide"><h3>Disk space</h3><div id="storage" class="stack">${skeletons(3, "row")}</div></section>
-    <section class="panel stack"><h3>About the launcher</h3><dl class="kv"><dt>Version</dt><dd>mcLauncher <span data-launcher-version>${e(s.release.current)}</span></dd><dt>System</dt><dd>${e(osName(s.os))}</dd><dt>License</dt><dd>GPL-3.0</dd></dl><div class="actions">${btn("open-site", icon("globe") + "mcDev")}${btn("open-launcher-page", icon("download") + "Launcher page")}${btn("licenses", icon("book") + "Licenses")}</div><div id="about-update-slot"></div></section>
+    <section class="panel stack"><h3>About the launcher</h3><div class="about-brand"><img alt="" src="mark.png" width="48" height="48"><span><strong>mcLauncher</strong><small>by mcDev</small></span></div><dl class="kv"><dt>Version</dt><dd>mcLauncher <span data-launcher-version>${e(s.release.current)}</span></dd><dt>System</dt><dd>${e(osName(s.os))}</dd><dt>License</dt><dd>GPL-3.0</dd></dl><div class="actions">${btn("open-site", icon("globe") + "mcDev")}${btn("open-launcher-page", icon("download") + "Launcher page")}${btn("licenses", icon("book") + "Licenses")}</div><div id="about-update-slot"></div></section>
   </div></div>`;
   window.voice?.listDevices($("#mic-device"));
   storagePanel();

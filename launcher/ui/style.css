@@ -288,6 +288,27 @@ i[data-px] {
 .tb-brand img {
   image-rendering: pixelated;
 }
+.tb-brand small {
+  font-size: inherit;
+  color: #8d98ab;
+  text-transform: none;
+}
+/* The head of «О лаунчере». */
+.about-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.about-brand img {
+  image-rendering: pixelated;
+}
+.about-brand strong {
+  display: block;
+  font: 600 20px/1.2 var(--pixel);
+}
+.about-brand small {
+  color: var(--muted, #8d98ab);
+}
 /* With window buttons on the right, equal margins as wide as the buttons keep the brand
    centered and out from under them; a narrow window shows only the mark. */
 .titlebar:has(.tb-controls:not([hidden])) {
@@ -907,6 +928,103 @@ body[data-tab="home"] main {
 }
 html.quiet .scene-track {
   animation: none;
+}
+/* The view of mcDev (scene.js). The still picture stands so that the middle of the sign is
+   at --at and the horizon --sea above the bottom; the moving one is laid over it. --px is
+   the side of one pixel of the view, the other numbers are of scripts/brand-poster.mjs. */
+.hero-scene {
+  --px: 4px;
+  --size: 96;
+  --sw: 426;
+  --sh: 212;
+  --sx: 300;
+  --sy: 150;
+  --at: 50%;
+  /* The top of the sign comes out from under the menu. */
+  --over: calc(var(--appbar) + 12px);
+  --sea: calc(100% - var(--over) - var(--size) * var(--px) * 0.955);
+  --day: url(art/scene/mcdev-day.png);
+  --night: url(art/scene/mcdev-night.png);
+  --still: var(--night);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #070a13;
+}
+@media (min-width: 1200px) and (min-height: 760px) {
+  .hero-scene {
+    --px: 5px;
+  }
+}
+@media (min-width: 1500px) and (min-height: 960px) {
+  .hero-scene {
+    --px: 6px;
+  }
+}
+/* On a telephone it comes out from under the tiles, and lying down it is small. */
+@media (max-width: 560px) {
+  .hero-scene {
+    --px: 3px;
+    --over: calc(var(--appbar) + 100px);
+  }
+}
+@media (max-height: 520px) {
+  .hero-scene {
+    --px: 2px;
+    --over: var(--appbar);
+  }
+}
+.dressing-scene .hero-scene,
+.fc-scene .hero-scene {
+  --px: 4px;
+  --over: 20px;
+}
+@container dressing (max-width: 460px) {
+  .hero-scene {
+    --px: 3px;
+  }
+}
+@media (max-height: 520px) {
+  .dressing-scene .hero-scene {
+    --px: 2px;
+  }
+}
+.hero-scene.is-snowy {
+  --day: url(art/scene/mcdev-day-snow.png);
+  --night: url(art/scene/mcdev-night-snow.png);
+}
+.hero-scene[tone="day"] {
+  --still: var(--day);
+  background: #8fb8ff;
+}
+.hero-scene > i {
+  position: absolute;
+  left: calc(var(--at) - var(--sx) * var(--px));
+  bottom: calc(var(--sea) - (var(--sh) - var(--sy)) * var(--px));
+  width: calc(var(--sw) * var(--px));
+  height: calc(var(--sh) * var(--px));
+  background: var(--still) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+.hero-scene > canvas {
+  position: absolute;
+  image-rendering: pixelated;
+}
+/* Its picture on a card. */
+.scene-still {
+  position: absolute;
+  inset: 0;
+  background: #070a13 url(art/scene/mcdev-night-s.png) 50% 62% / cover no-repeat;
+  image-rendering: pixelated;
+}
+.scene-still.is-snowy {
+  background-image: url(art/scene/mcdev-night-snow-s.png);
+}
+.scene-still[data-hour="day"] {
+  background-image: url(art/scene/mcdev-day-s.png);
+}
+.scene-still.is-snowy[data-hour="day"] {
+  background-image: url(art/scene/mcdev-day-snow-s.png);
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-track {

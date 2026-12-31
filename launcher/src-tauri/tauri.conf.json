@@ -45,7 +45,9 @@
         }
       }
     },
-    "shortDescription": "Minecraft, моды и серверы mcDev",
+    "publisher": "mcDev",
+    "copyright": "mcDev, GPL-3.0",
+    "shortDescription": "mcLauncher by mcDev: Minecraft, моды и серверы",
     "longDescription": "Вход по нику или аккаунту mcDev, серверы мониторинга, сборки и моды из каталога."
   },
   "plugins": {
