@@ -259,11 +259,13 @@ mod win {
             read(&desk.join("Майн.lnk"), Some("mcdev://join/7"));
             assert!(links(&[desk.clone(), bar.clone(), root.path().join("none")], &from, &to));
             assert_eq!(folder(&desk), ["broken.lnk", "mcLauncher.lnk", "other.lnk", "Майн.lnk"]);
-            let new = to.to_string_lossy().into_owned();
+            // The folder of a user may have a short name, «RUNNER~1», and Windows gives the long one back.
+            let same = |text: &str, file: &Path| desktop::same(Path::new(text), file);
             for (file, words) in [(desk.join("mcLauncher.lnk"), ""), (desk.join("Майн.lnk"), "mcdev://join/7"), (bar.join("Forum Launcher.lnk"), "")] {
-                assert_eq!(read(&file, None), [new.clone(), words.to_owned(), new.clone()], "{}", file.display());
+                let [path, args, icon] = read(&file, None);
+                assert!(same(&path, &to) && args == words && same(&icon, &to), "{}: {path} {args} {icon}", file.display());
             }
-            assert_eq!(read(&desk.join("other.lnk"), None)[0], other.to_string_lossy());
+            assert!(same(&read(&desk.join("other.lnk"), None)[0], &other));
             unsafe { CoUninitialize() };
         }
     }
