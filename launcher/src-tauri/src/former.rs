@@ -178,6 +178,7 @@ mod win {
     #[cfg(test)]
     mod tests {
         use super::*;
+        use std::os::windows::fs::OpenOptionsExt;
 
         fn folder(dir: &Path) -> Vec<String> {
             let mut all: Vec<_> = fs::read_dir(dir).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
@@ -207,7 +208,7 @@ mod win {
             assert_eq!(folder(programs.path()), ["mcLauncher"]);
         }
 
-        /// A program that runs, a window that closes slowly and a folder somebody works in hold it for a while.
+        /// A program that runs and a window that closes slowly hold it for a while.
         #[test]
         fn the_former_folder_goes_as_soon_as_it_is_let_go() {
             let programs = tempfile::tempdir().unwrap();
@@ -219,12 +220,19 @@ mod win {
                 }
             };
             fill();
-            let mut inside = std::process::Command::new("ping").args(["-n", "5", "127.0.0.1"]).current_dir(&folder).stdout(std::process::Stdio::null()).spawn().unwrap();
+            // Held as by a program that works in it: it may be read and written, but not removed. A folder
+            // opens only with the flag of a backup.
+            let held = fs::OpenOptions::new().read(true).share_mode(3).custom_flags(0x0200_0000).open(&folder).unwrap();
             empty(&folder, 1);
-            assert!(folder.is_dir() && self::folder(&folder).is_empty(), "somebody works in it: {:?}", self::folder(&folder));
+            assert!(folder.is_dir(), "it is held and has gone");
+            assert!(self::folder(&folder).is_empty(), "the launcher's own files have stayed: {:?}", self::folder(&folder));
+            let letting = std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(3));
+                drop(held);
+            });
             empty(&folder, 30);
             assert!(!folder.exists());
-            inside.wait().unwrap();
+            letting.join().unwrap();
             fill();
             fs::write(folder.join("моё.txt"), "x").unwrap();
             empty(&folder, 30);

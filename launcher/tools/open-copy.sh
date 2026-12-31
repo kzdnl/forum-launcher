@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # open-copy.sh REVISION [REPOSITORY]: the launcher alone, as a commit of its open repository.
 #
-# GitHub's machines, Macs among them, cost nothing in a public repository, so the packages of macOS
-# and Linux are built there. Only the paths below go out: neither the site nor the history of this
+# GitHub's machines, Macs among them, cost nothing in a public repository, so the packages of all
+# systems are built there. Only the paths below go out: neither the site nor the history of this
 # repository. The commit is made of its files as they are kept here, byte by byte, and has the last
 # commit of the open repository as its parent. Prints the commit; pushing it is a step of its own:
 #   git push REPOSITORY COMMIT:refs/heads/main
@@ -17,8 +17,7 @@ paths=(
   docs/launcher-systems.md
   internal/app/launcher-mac.sh
   launcher/LICENSE
-  launcher/android-runtime/calls.c
-  launcher/android-runtime/desktop.c
+  launcher/android-runtime
   launcher/NOTICE
   launcher/README.md
   launcher/client-mod/gradle.properties
@@ -43,7 +42,7 @@ readme=$(git hash-object -w --stdin <<TEXT
 # mcLauncher
 
 Minecraft-лаунчер [mcDev](https://mcdev.su/launcher/) для Windows, Android, macOS и Linux: Rust, Tauri 2, Kotlin.
-Здесь лежит код лаунчера, из которого машины GitHub собирают и проверяют пакеты macOS и Linux.
+Здесь лежит код лаунчера, из которого машины GitHub собирают и проверяют пакеты для всех четырёх систем.
 
 - Устройство и сборка: [launcher/README.md](launcher/README.md)
 - Что умеет лаунчер на каждой системе: [docs/launcher-systems.md](docs/launcher-systems.md)

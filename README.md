@@ -1,7 +1,7 @@
 # mcLauncher
 
 Minecraft-лаунчер [mcDev](https://mcdev.su/launcher/) для Windows, Android, macOS и Linux: Rust, Tauri 2, Kotlin.
-Здесь лежит код лаунчера, из которого машины GitHub собирают и проверяют пакеты macOS и Linux.
+Здесь лежит код лаунчера, из которого машины GitHub собирают и проверяют пакеты для всех четырёх систем.
 
 - Устройство и сборка: [launcher/README.md](launcher/README.md)
 - Что умеет лаунчер на каждой системе: [docs/launcher-systems.md](docs/launcher-systems.md)
