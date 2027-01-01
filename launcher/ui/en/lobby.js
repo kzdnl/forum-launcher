@@ -160,7 +160,7 @@ function playButtonHTML() {
     here
       ? ["game-front", "play", "To a game", "Minecraft is open"]
       : p
-        ? ["play", "play", "Play", s.games.length ? (s.os === "android" ? "Instead of the open game" : "One more window") : s.nick ? `Name ${e(s.nick)}` : "No registration"]
+        ? ["play", "play", "Play", s.games.length ? (s.os === "android" ? "Instead of the open game" : "One more window") : bound.of(p) ? `Straight to ${e(bound.of(p).host)}` : s.nick ? `Name ${e(s.nick)}` : "No registration"]
         : ["new", "plus", "Create", "game profile"];
   return `<button class="play-btn" data-action="${action}"${s.busy ? ' aria-busy="true"' : ""}><span class="play-face">${icon(picture)}<span>${text}</span></span><small data-idle="${small}">${small}</small></button>`;
 }

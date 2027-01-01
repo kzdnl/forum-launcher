@@ -3846,7 +3846,7 @@ main:has(.dock-friends:not([hidden])) ~ .corner {
   border: 2px solid var(--edge);
   border-radius: var(--round-lg);
   clip-path: var(--notch);
-  background: rgb(var(--bg-2-rgb) / 0.97);
+  background: rgb(var(--bg-2-rgb));
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.06),
     inset 0 0 0 2px rgb(var(--accent-rgb) / 0.22);
@@ -5447,6 +5447,11 @@ body {
   inset: 0;
   z-index: -1;
 }
+.hub-sky > .hero-scene {
+  --px: 2px;
+  --over: 14px;
+  --at: 60%;
+}
 .hub-top > .hub-sky::after {
   content: "";
   position: absolute;
@@ -6661,6 +6666,25 @@ html.quiet .res-thumb img {
 .coin.is-ready > canvas {
   opacity: 1;
 }
+/* A small stone plays its film: the reel slides behind the window one whole picture at a time.
+   The glow is in the pictures, so nothing here is painted again while the stone turns. */
+stone-film {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+stone-reel {
+  display: block;
+  background-size: 100% 100%;
+}
+.coin.is-ready > stone-film {
+  opacity: 1;
+}
+.coin.is-film {
+  filter: none;
+}
 .coin > .px-icon {
   width: 100%;
   height: 100%;
@@ -6675,6 +6699,9 @@ html.quiet .res-thumb img {
   border-radius: 50%;
   corner-shape: round;
   background: radial-gradient(closest-side, rgb(190 232 255 / 0.95), rgb(96 150 255 / 0.6) 55%, rgb(140 100 255 / 0));
+  opacity: 0.8;
+}
+.coin:not(.is-3d):not(.is-flat)::before {
   animation: coin-wait 1s ease-in-out infinite alternate;
 }
 @keyframes coin-wait {
@@ -10129,5 +10156,49 @@ button.nick-card.new:focus-visible {
   /* The servers have their own button at the top: the card gives its second one up and ends above the dock. */
   .featured [data-nav="servers"] {
     display: none;
+  }
+}
+
+/* The ready profile of the mcDev server: one quiet line over the builds, gone once it is made or hidden. */
+.own-server {
+  display: grid;
+  margin-bottom: 14px;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 2px solid var(--edge);
+  border-radius: var(--round-lg);
+  clip-path: var(--notch);
+  background: linear-gradient(100deg, rgba(70, 171, 255, 0.14), transparent 60%), linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+.own-server[hidden] {
+  display: none;
+}
+.own-server > img,
+.own-server > .px-art {
+  width: 52px;
+  height: 52px;
+  image-rendering: pixelated;
+}
+.own-server p {
+  margin: 3px 0 4px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.own-server .actions {
+  flex-wrap: nowrap;
+}
+@media (max-width: 760px) {
+  .own-server {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .own-server > img,
+  .own-server > .px-art {
+    width: 44px;
+    height: 44px;
+  }
+  .own-server .actions {
+    grid-column: 1 / -1;
   }
 }

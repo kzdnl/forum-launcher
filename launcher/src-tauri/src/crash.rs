@@ -473,6 +473,22 @@ pub fn ours(log: &str) -> Option<Ours> {
     None
 }
 
+/// The module Java could not find for another one while Forge put the files of the mods together, both by
+/// name. The game has not begun then, so nothing in the log blames a mod.
+pub fn unlinked(log: &str) -> Option<(String, String)> {
+    let said = log.lines().rev().find_map(|line| line.split_once("java.lang.module.FindException: Module "))?.1;
+    let (lost, by) = said.split_once(" not found, required by ")?;
+    let name = |s: &str| s.chars().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '$')).take(120).collect::<String>();
+    let (lost, by) = (name(lost), name(by));
+    (!lost.is_empty() && !by.is_empty()).then_some((lost, by))
+}
+
+/// Whether the game fell before its first line because the files of the mods do not go together: one more
+/// mod beside them, or one less, may be all there is to it.
+pub fn disjoint(log: &str) -> bool {
+    ["java.lang.module.FindException", "java.lang.module.ResolutionException", "java.lang.LayerInstantiationException"].iter().any(|w| log.contains(w))
+}
+
 /// Whether Java met a file that is cut short, is not the archive it should be or is not
 /// there. Some mods say such words of a file of their own and go on, so this is only a
 /// reason to check the files.
@@ -870,6 +886,15 @@ impl Crash {
             (Crash::Unknown | Crash::Native(_), Some(_)) if through_vulkan(report) => Crash::Vulkan,
             (Crash::Unknown, Some(library)) => Crash::Native(library),
             (crash, _) => crash,
+        }
+    }
+    /// What to tell the player of a fall without a name of its own: what the log says of it, when it does.
+    pub fn told(&self, code: &str, log: &str) -> String {
+        match (self, unlinked(log)) {
+            (Crash::Unknown, Some((lost, by))) => format!(
+                "Моды этой сборки не собрались вместе: библиотеке {by} нужна {lost}, а её нет ни в одном моде. Обычно её приносит мод, который удалили, отключили или обновили: проверьте его в «Файлах профиля»."
+            ),
+            _ => self.explain(code),
         }
     }
     /// What to tell the player when the launcher could not fix the crash itself.
@@ -1432,6 +1457,27 @@ mod tests {
         let twice = diagnose("java.lang.module.ResolutionException: Module optifine reads another module named optifine");
         assert!(repair(&root.path().join(".minecraft"), &twice).unwrap().is_some());
         assert!(mods.join("OptiFine_1.20.1_HD_U_I5.jar.disabled").is_file() && mods.join("OptiFine_1.20.1_HD_U_I6.jar").is_file() && mods.join("optifabric-1.14.3.jar").is_file());
+    }
+
+    #[test]
+    fn mods_that_do_not_go_together_are_told_by_the_library_they_miss() {
+        // Forge 47.4.0 with Valkyrien Skies: the game has not begun, and nobody is blamed.
+        let log = "[main/INFO]: Created one ModLauncher transformer for 9 target class(es)\nException in thread \"main\" java.lang.module.FindException: Module com.fasterxml.jackson.core not found, required by com.fasterxml.jackson.module.paramnames\n\tat java.base/java.lang.module.Resolver.findFail(Resolver.java:893)\n\tat MC-BOOTSTRAP/cpw.mods.modlauncher@10.0.9/cpw.mods.modlauncher.Launcher.run(Launcher.java:106)";
+        let crash = diagnose(log);
+        assert_eq!(crash, Crash::Unknown);
+        assert_eq!(ours(log), None);
+        assert!(disjoint(log));
+        assert_eq!(unlinked(log), Some(("com.fasterxml.jackson.core".to_owned(), "com.fasterxml.jackson.module.paramnames".to_owned())));
+        let said = crash.told("1", log);
+        assert!(said.contains("нужна com.fasterxml.jackson.core") && !said.contains("с кодом"), "{said}");
+        // Another fall, and a fall that has a name, are told as before.
+        let other = "Exception in thread \"main\" java.lang.IllegalStateException: x";
+        assert!(!disjoint(other) && unlinked(other).is_none());
+        assert_eq!(Crash::Unknown.told("1", other), Crash::Unknown.explain("1"));
+        assert_eq!(Crash::OutOfMemory.told("1", log), Crash::OutOfMemory.explain("1"));
+        // Two mods with one package fall at the same place, and no library is named.
+        let split = "Exception in thread \"main\" java.lang.module.ResolutionException: Modules a and b export package c to module d";
+        assert!(disjoint(split) && unlinked(split).is_none());
     }
 
     #[test]

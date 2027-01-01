@@ -806,7 +806,7 @@ function visRender() {
   if (s.tab !== "visuals") return;
   const p = visProfile();
   const c = visuals.choice;
-  const hero = c.night || c.dusk || c.day || c.menu || "aurora";
+  const hero = c.night || c.dusk || c.day || c.menu || "mcdev";
   const cats = visCats();
   $("#view").innerHTML = `<div class="page visuals hub">
     <section class="hub-top panel">

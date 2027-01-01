@@ -578,10 +578,10 @@ pub fn launch(
             }
             innocent(&dir, &mended);
             let crash = if starved || away { crash } else { crate::remedy::named(&dir, crash, &log) };
-            let said = if starved || away || crash == Crash::Unknown {
+            let said = if starved || away || crash == Crash::Unknown && crate::crash::unlinked(&log).is_none() {
                 format!("{}.", closed.trim_end_matches('.'))
             } else {
-                crash.explain(&closed)
+                crash.told(&closed, &log)
             };
             note(&crash, &said, None, &log, None, beside);
             return Err(Stop::from(said).noted().starved(&crash).fallen(&log_path));
@@ -768,7 +768,7 @@ pub fn launch(
             let crash = crate::remedy::named(&dir, crash, &log);
             // The number alone: Windows would write «exit code: 1» after «с кодом».
             let told = code.map_or_else(|| exit.to_string(), |c| c.to_string());
-            let said = crash.explain(&told);
+            let said = crash.told(&told, &log);
             note(&crash, &said, code, &log, None, fell);
             let stop = Stop::from(said).noted().starved(&crash).fallen(&log_path);
             // A game that has hung may have been short of memory: then the player is offered more.
@@ -978,7 +978,10 @@ fn mend(
     // What the launcher has added itself must never stand in the way of the player's game, also when
     // the game says nothing of what stopped it. A damaged file speaks for itself and is put right first.
     let silent = matches!(crash, Crash::Unknown | Crash::Cut { .. } | Crash::Native(_)) && (!damaged || mended.iter().any(|m| m == "files"));
-    let ours = ours.or_else(|| (silent && crate::appearance::never_ran(dir)).then_some(Ours::Skins));
+    // The bundled mod adds files of its own to those Forge puts together, and is done with that before the
+    // others fall: that it has run says nothing then.
+    let added = crate::appearance::never_ran(dir) || crate::crash::disjoint(log);
+    let ours = ours.or_else(|| (silent && added).then_some(Ours::Skins));
     let aside = match ours {
         Some(Ours::Skins) if crate::appearance::step_aside(dir) => Some("Мод скинов не подошёл этой сборке — запускаем без него"),
         Some(Ours::Client) if crate::client::step_aside(dir) => Some("mcDev Client не подошёл этой сборке — запускаем без него"),

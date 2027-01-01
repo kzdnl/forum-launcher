@@ -176,7 +176,8 @@ pub fn undo(dir: &Path) {
 fn since(ledger: &Ledger, dir: &Path, p: &Profile) -> Vec<String> {
     let Some(good) = ledger.good.as_ref().filter(|g| g.game == p.game && g.loader == p.loader) else { return Vec::new() };
     let mut new = enabled(dir);
-    new.retain(|f| !good.mods.iter().any(|(g, _)| g == f) && !ledger.off.iter().any(|o| o.file == *f));
+    // A new build of mcDev Client comes with many a start: it stands aside by itself when it is to blame.
+    new.retain(|f| !crate::client::ours(f) && !good.mods.iter().any(|(g, _)| g == f) && !ledger.off.iter().any(|o| o.file == *f));
     if new.len() > ADDED {
         new.clear();
     }

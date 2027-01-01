@@ -2430,7 +2430,7 @@ dependencies = [
 
 [[package]]
 name = "mclauncher"
-version = "2.1.0"
+version = "3.0.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",

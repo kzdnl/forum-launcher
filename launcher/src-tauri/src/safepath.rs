@@ -167,6 +167,12 @@ pub(crate) fn storable_name(name: &str) -> String {
     out
 }
 
+/// A path of an archive with the nearest names every system can store: a folder whose name ends with a
+/// space would otherwise be lost with all there is in it.
+pub(crate) fn storable_path(rel: &str) -> String {
+    rel.split(['/', '\\']).filter(|seg| !seg.is_empty() && *seg != ".").map(storable_name).collect::<Vec<_>>().join("/")
+}
+
 /// Same as safe_join for a single file name: separators are rejected outright.
 pub(crate) fn safe_child(base: &Path, name: &str) -> Result<PathBuf, String> {
     if name.contains('/') || name.contains('\\') {

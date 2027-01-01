@@ -1,7 +1,7 @@
 use crate::{
     net::{self, error, unheld, Kind, Stop},
     profiles::{self, Profile},
-    safepath::{climbs, safe_child, safe_file_name, safe_join, storable_name},
+    safepath::{climbs, safe_child, safe_file_name, safe_join, storable_name, storable_path},
     storage,
 };
 use futures_util::{stream, StreamExt, TryStreamExt};
@@ -458,7 +458,7 @@ pub fn enough_space(root: &Path, need: u64) -> Result<()> {
         _ => Ok(()),
     }
 }
-fn open_zip(path: &Path) -> Result<zip::ZipArchive<io::BufReader<fs::File>>> {
+pub(crate) fn open_zip(path: &Path) -> Result<zip::ZipArchive<io::BufReader<fs::File>>> {
     let file = unheld(|| fs::File::open(path))?;
     zip::ZipArchive::new(io::BufReader::new(file)).map_err(|_| "Файл не является ZIP-архивом".into())
 }
@@ -518,7 +518,8 @@ pub fn unzip(progress: &Progress, what: &str, path: &Path, dir: &Path) -> Result
     let mut spare = MAX_EXPANDED - total;
     for i in 0..zip.len() {
         let mut f = zip.by_index(i).map_err(unpacked)?;
-        let out = match safe_join(dir, f.name()) {
+        // What Windows does not keep under its own name gets the nearest one.
+        let out = match safe_join(dir, f.name()).or_else(|_| safe_join(dir, &storable_path(f.name()))) {
             Ok(out) if !f.is_symlink() => out,
             _ => continue,
         };
@@ -1434,14 +1435,12 @@ async fn install_into(
     if !compatible(&file, &profile, &kind) {
         return Err("Версия карты не подходит профилю".into());
     }
-    let maps = crate::worlds::found(&dir)?;
-    let saves = safe_join(
-        &profiles::profile_dir(root, &profile.id)?.join(".minecraft"),
-        "saves",
-    )?;
+    let map = crate::worlds::map(&dir, progress)?;
+    let game = profiles::profile_dir(root, &profile.id)?.join(".minecraft");
+    let saves = safe_join(&game, "saves")?;
     fs::create_dir_all(&saves)?;
     let mut moved = vec![];
-    for map in maps {
+    for map in map.worlds {
         let dest = safe_child(
             &saves,
             &format!("mcdev-{}-{}", req.resource, &profiles::random_id()[..16]),
@@ -1454,7 +1453,12 @@ async fn install_into(
         }
         moved.push((dest, map));
     }
-    Ok(profile.into())
+    let mut done = Installed::from(profile);
+    let looks = crate::worlds::keep_looks(&game, &map.looks);
+    if !looks.is_empty() {
+        done.note = format!("Вместе с картой поставлены наборы ресурсов: {}. Включите их в настройках игры.", looks.join(", "));
+    }
+    Ok(done)
 }
 /// Puts one file of the catalog into a profile, a mod together with the mods it requires.
 #[allow(clippy::too_many_arguments)]
@@ -2708,12 +2712,15 @@ mod tests {
             zip.finish().unwrap();
             path
         };
-        let odd = make("odd.zip", &[("overrides/config/a.toml", "a"), ("overrides/config/why?.toml", "b"), ("overrides/con/c", "c"), ("overrides/dot.", "d")]);
+        let odd = make("odd.zip", &[("overrides/config/a.toml", "a"), ("overrides/config/why?.toml", "b"), ("overrides/con/c", "c"), ("overrides/dot.", "d"), ("Путь /saves/Дом/level.dat", "w")]);
         let out = tmp.path().join("out");
         fs::create_dir(&out).unwrap();
         unzip(&|_| {}, "", &odd, &out).unwrap();
         assert_eq!(fs::read(out.join("overrides/config/a.toml")).unwrap(), b"a");
-        assert_eq!(fs::read_dir(out.join("overrides/config")).unwrap().count(), 1);
+        // A name Windows does not keep is changed, and nothing under it is lost.
+        for (file, text) in [("overrides/config/why_.toml", "b"), ("overrides/_con/c", "c"), ("overrides/dot", "d"), ("Путь/saves/Дом/level.dat", "w")] {
+            assert_eq!(fs::read_to_string(out.join(file)).unwrap(), text);
+        }
         let hostile = make("hostile.zip", &[("a", "a"), ("../evil", "x")]);
         let out = tmp.path().join("out2");
         fs::create_dir(&out).unwrap();

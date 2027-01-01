@@ -175,9 +175,10 @@ const backdrop = (() => {
     return `<span class="falling" data-kind="${kind}">${html}</span>`;
   }
 
-  /** A sky of mcDev Visuals over the shore, or the game's own sky: a picture of a card. */
+  /** A sky of mcDev Visuals over the shore, or the game's own sky: a picture of a card. The launcher's
+      own view stands where no sky has been chosen. */
   const view = (theme, hour, cls = "") => {
-    const b = /^[a-z]+$/.test(theme || "") ? BACKDROPS.find((x) => x.id === `sky:${theme}`) || { id: `sky:${theme}`, light: hour, from: 150 } : { scene: `lake-${hour}`, light: hour, from: 60 };
+    const b = theme === "mcdev" ? place(theme) : /^[a-z]+$/.test(theme || "") ? BACKDROPS.find((x) => x.id === `sky:${theme}`) || { id: `sky:${theme}`, light: hour, from: 150 } : { scene: `lake-${hour}`, light: hour, from: 60 };
     return `<span class="scene-view ${cls}" data-light="${b.light}">${track(b, !/hub-sky|dialog-sky/.test(cls))}</span>`;
   };
 

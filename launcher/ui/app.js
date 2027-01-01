@@ -135,7 +135,7 @@ const s = {
   viewSeq: 0,
   dialogSeq: 0,
   filesSeq: 0,
-  settings: { motion: true, sounds: true, calls: true, music: true, ahead: true, volume: 100, ...(saved("settings") || {}) },
+  settings: { motion: true, sounds: true, calls: true, music: true, ahead: true, servers: true, volume: 100, ...(saved("settings") || {}) },
 };
 const active = () => s.profiles.find((p) => p.id === s.active) || s.profiles[0];
 const opts = (map, value) =>
@@ -688,7 +688,48 @@ async function forumClientProfile() {
     /* Fabric's list of loaders did not answer: the next start tries again. */
   }
 }
+/* A profile may belong to a server: «Играть» on it goes straight there. The one the launcher offers is
+   the server of mcDev: a profile of its own with mcDev Client, made when the player asks for it. */
+const bound = {
+  all: () => saved("server-profiles") || {},
+  of: (p) => (p && bound.all()[p.id]) || null,
+  set(id, x) {
+    store("server-profiles", { ...bound.all(), [id]: { id: x.id, title: x.title, host: x.host, port: x.port, edition: "java" } });
+  },
+};
+const own = {
+  server: null,
+  html: (x) =>
+    `${safeImage(x.icon_url) ? `<img alt="" src="${safeImage(x.icon_url)}">` : art("server")}<div class="own-text"><strong>Сервер mcDev</strong><p>Отдельный профиль с mcDev Client. «Играть» в нём сразу заходит на сервер, остальные профили не меняются.</p><small>${[x.host, x.online && Number(x.players) ? plural(Number(x.players), ["игрок", "игрока", "игроков"]) + " сейчас" : ""].filter(Boolean).map(e).join(" · ")}</small></div><div class="actions">${btn("own-server", icon("plus") + "Добавить профиль")}<button type="button" class="icon-btn" data-action="own-hide" aria-label="Больше не показывать" title="Больше не показывать">${icon("close")}</button></div>`,
+  async show(seq) {
+    const has = s.profiles.some((p) => bound.of(p)?.host === "mc.mcdev.su");
+    if (has || saved("own-server-hidden")) return;
+    const r = await invoke("browse", { section: "servers", query: { kind: "own", page: 1 } }).catch(() => null);
+    const x = r?.items?.[0],
+      box = $("#own-server");
+    if (!x || !box || seq !== s.viewSeq) return;
+    own.server = x;
+    box.innerHTML = own.html(x);
+    box.hidden = false;
+  },
+  // The version the launcher starts new profiles on, when the server lets it in.
+  game: (x) => (serverAccepts(x.game_version, defaultGame) ? defaultGame : serverMain(x) || defaultGame),
+  async add() {
+    const x = own.server;
+    if (!x) return;
+    await job(async () => {
+      showActivity("Готовим профиль сервера mcDev…");
+      const p = await invoke("create_profile", { name: "Сервер mcDev", game: own.game(x), loader: "fabric" });
+      bound.set(p.id, x);
+      await profiles();
+      setActive(p.id);
+      toast("Профиль «Сервер mcDev» готов. Нажмите «Играть», и игра откроется сразу на сервере");
+    });
+    if (s.tab === "library") library();
+  },
+};
 function profileArt(p) {
+  if (bound.of(p)) return art("server");
   const [name] = loaderArt[p?.loader] || loaderArt.vanilla;
   return art(name);
 }
@@ -973,9 +1014,10 @@ function library() {
     <div class="profile-grid">${tiles}<button class="profile-tile new" data-action="new">${icon("plus")}<strong>Новый профиль</strong><small>Версия и загрузчик на выбор</small></button></div></section>
     ${s.os === "android" ? "" : `<section class="stack" id="apps-section" hidden><div class="section-head"><h2>Другие клиенты</h2></div><p class="faint apps-lead">Готовые сборки на своих движках. Лаунчер скачает файл с mcDev, проверит его и запустит, а когда на mcDev выйдет новая версия, предложит обновить.</p><div class="app-grid" id="apps">${skeletons(1, "app")}</div></section>`}
     <form class="searchbar" id="library-search" role="search"><div class="field">${icon("search")}<input name="q" maxlength="100" placeholder="Мод, сборка, шейдер или карта" aria-label="Поиск по каталогу"></div><button class="btn primary">Найти</button></form>
-    <section class="stack"><div class="section-head"><h2>Популярные сборки</h2><button class="btn small" data-nav-kind="modpack">Весь каталог ${icon("next")}</button></div><div class="card-grid" id="popular">${skeletons(4)}</div></section>
+    <section class="stack"><div class="own-server" id="own-server" hidden></div><div class="section-head"><h2>Популярные сборки</h2><button class="btn small" data-nav-kind="modpack">Весь каталог ${icon("next")}</button></div><div class="card-grid" id="popular">${skeletons(4)}</div></section>
   </div>`;
   const seq = s.viewSeq;
+  own.show(seq);
   if (s.os !== "android") {
     $("#apps-section").hidden = false;
     s.appsLoading = loadApps(seq);
@@ -1827,7 +1869,7 @@ async function leaveGame(g) {
 // The same once more. Into a friend's world the way is made anew: it has closed with the game.
 const playAgain = (target = s.again, item = null) => (target?.visit ? window.social.back(target.visit) : play(target, item));
 async function play(join = null, item = null, nick = s.nick, tight = false) {
-  const target = join || null;
+  const target = join || bound.of(active());
   if (!nick && target?.edition !== "bedrock") return nicknameDialog(() => play(join, item));
   if (!active() && (!target || target.edition !== "bedrock")) {
     newProfile();
@@ -1865,6 +1907,7 @@ async function play(join = null, item = null, nick = s.nick, tight = false) {
       look,
       speed: visSpeedFor(),
       tight,
+      servers: s.settings.servers,
     }).then(
       (message) => ({ message }),
       (err) => ({ err }),
@@ -2097,6 +2140,7 @@ function settingsView() {
     <section class="panel stack"><h3>Голосовой чат</h3><label class="check"><input type="checkbox" data-setting="calls" ${st.calls ? "checked" : ""}> Принимать звонки от взаимных подписок</label><label>Микрофон<select id="mic-device"><option value="">Системный по умолчанию</option></select></label><label>Громкость собеседников<input type="range" min="0" max="100" value="${Number(st.volume ?? 100)}" data-setting="volume"></label><p class="faint" data-css="font-size:13px">Звук передаётся напрямую между участниками, поэтому собеседники видят IP-адреса друг друга. Сервер mcDev только соединяет вас.</p></section>
     <section class="panel stack"><h3>Музыка в игре</h3><label class="check"><input type="checkbox" data-setting="music" ${st.music ? "checked" : ""}> Показывать в игре, что сейчас играет</label><div id="music" class="stack" hidden></div><p class="faint" data-css="font-size:13px">Остров mcDev Client вверху экрана покажет трек ${s.os === "macos" ? "из «Музыки» или Spotify" : "из любого плеера или вкладки браузера"}, поставит на паузу и переключит. Входить никуда не нужно, названия не уходят с ${s.os === "android" ? "телефона" : "компьютера"}.</p></section>
     <section class="panel stack"><h3>Быстрый запуск</h3><label class="check"><input type="checkbox" data-setting="ahead" ${st.ahead ? "checked" : ""}> Готовить выбранную сборку заранее</label><p class="faint" data-css="font-size:13px">Пока лаунчер свободен, он скачивает игру и Java, и «Играть» открывает Minecraft сразу. ${s.os === "android" ? "Мобильный трафик на это не тратится" : "В сети с ограниченным трафиком он этого не делает"}, а любое ваше действие идёт вперёд.</p></section>
+    <section class="panel stack"><h3>Серверы в игре</h3><label class="check"><input type="checkbox" data-setting="servers" ${st.servers ? "checked" : ""}> Серверы mcDev в «Сетевой игре»</label><p class="faint" data-css="font-size:13px">Стоят в самом низу списка, ваши серверы остаются на своих местах. В сборках с mcDev Client их скрывает меню мода, в остальных эта галочка. Сервер, который вы удалили в игре, больше не появится.</p></section>
     <section class="panel stack"><h3>Отчёты о запусках и ошибках</h3><label class="check"><input type="checkbox" id="fault-notes" checked> Сообщать mcDev, как прошли запуск и установка</label><p class="faint" data-css="font-size:13px">После запуска уходят версии, время загрузки и результат, при сбое ещё причина и конец журнала: так мы находим сборки, которые не открываются, без вашего обращения. Пока идёт игра, mcDev узнаёт сборку из каталога и сервер из рейтинга, чтобы учесть их время игры; адрес сервера заменён хешем. Ники, имена пользователей и миров, адреса серверов, ключи входа и чат вырезаются ещё ${s.os === "android" ? "на телефоне" : "на компьютере"}.</p><div class="actions">${btn("support", icon("headset") + "Написать в поддержку")}</div></section>
     <section class="panel stack" id="placement-panel" hidden><h3>Установка и ярлыки</h3><div id="placement" class="stack"></div></section>
     <section class="panel stack settings-wide"><h3>Место на диске</h3><div id="storage" class="stack">${skeletons(3, "row")}</div></section>
@@ -2810,6 +2854,13 @@ document.addEventListener("click", async (ev) => {
       }
       case "retry":
         await navigate(s.tab);
+        break;
+      case "own-server":
+        await own.add();
+        break;
+      case "own-hide":
+        store("own-server-hidden", true);
+        $("#own-server").hidden = true;
         break;
       case "retry-library":
         library();

@@ -1,7 +1,10 @@
-// The crystal, the site's currency, is a cut gem turning in real 3D. One hidden
-// WebGL canvas draws it and every small crystal on the page copies the frame. The
-// wallet's large crystal has its own canvas, wider than its place, so the sparkles
-// circling it are never cut off at a square edge, and it turns under the pointer.
+// The crystal, the site's currency, is a cut gem turning in real 3D. A hidden WebGL
+// canvas films half a turn of it once, the browser keeps the film, and every small
+// crystal plays it: the film slides behind its window on the graphics card, so a page
+// full of crystals costs its scripts and its paint nothing. Large ones copy the frame
+// of the hidden canvas as it is drawn. The wallet's large crystal has its own canvas,
+// wider than its place, so the sparkles circling it are never cut off at a square
+// edge, and it turns under the pointer.
 // Heaps of crystals (.crystal-pile, data-pile = how many stones) grow with the
 // amount they stand for; one more hidden canvas draws every heap. Heaps with the
 // same data-pile-fit are seen from the same distance, standing on the same floor,
@@ -104,12 +107,13 @@
     return mesh(faces, -.24);
   }
   // Each stone: its cut, the studio's sky, three coloured fills, the tint of the stone,
-  // its facet outline and the colours of the sparkles around it.
+  // its facet outline, the colours of the sparkles around it and its glow on film: the
+  // colours and how far each reaches, in points of the page.
   const KINDS = {
-    coin: { cut: brilliant, sky: [[.02, .03, .1], [.16, .46, 1]], fill: [[.35, .82, 1], [.92, .4, 1], [.4, 1, .88]], tint: [[.38, .74, 1], [.64, .48, 1]], edge: [.75, .93, 1], sparks: [[.55, .86, 1], [.86, .66, 1]] },
-    partner: { cut: emerald, sky: [[.01, .06, .04], [.1, .78, .46]], fill: [[.45, 1, .72], [.3, .85, 1], [.8, 1, .36]], tint: [[.3, .96, .6], [.06, .7, .52]], edge: [.78, 1, .88], sparks: [[.52, 1, .74], [.84, 1, .5]] },
-    premium: { cut: star, sky: [[.1, .05, .01], [1, .68, .2]], fill: [[1, .92, .72], [1, .55, .16], [1, .76, .45]], tint: [[1, .85, .38], [.96, .56, .14]], edge: [1, .95, .76], sparks: [[1, .87, .46], [1, .66, .3]] },
-    elite: { cut: point, sky: [[.05, .01, .1], [.62, .3, 1]], fill: [[1, .48, .92], [.62, .42, 1], [.42, .52, 1]], tint: [[.82, .54, 1], [.55, .28, 1]], edge: [.92, .82, 1], sparks: [[.86, .6, 1], [1, .62, .92]] },
+    coin: { cut: brilliant, sky: [[.02, .03, .1], [.16, .46, 1]], fill: [[.35, .82, 1], [.92, .4, 1], [.4, 1, .88]], tint: [[.38, .74, 1], [.64, .48, 1]], edge: [.75, .93, 1], sparks: [[.55, .86, 1], [.86, .66, 1]], glow: [['rgb(86 170 255 / .75)', 2.6], ['rgb(180 140 255 / .6)', .64]] },
+    partner: { cut: emerald, sky: [[.01, .06, .04], [.1, .78, .46]], fill: [[.45, 1, .72], [.3, .85, 1], [.8, 1, .36]], tint: [[.3, .96, .6], [.06, .7, .52]], edge: [.78, 1, .88], sparks: [[.52, 1, .74], [.84, 1, .5]], glow: [['rgb(40 220 150 / .75)', 2.6], ['rgb(170 255 120 / .6)', .64]] },
+    premium: { cut: star, sky: [[.1, .05, .01], [1, .68, .2]], fill: [[1, .92, .72], [1, .55, .16], [1, .76, .45]], tint: [[1, .85, .38], [.96, .56, .14]], edge: [1, .95, .76], sparks: [[1, .87, .46], [1, .66, .3]], glow: [['rgb(255 196 70 / .8)', 2.6], ['rgb(255 140 60 / .6)', .64]] },
+    elite: { cut: point, sky: [[.05, .01, .1], [.62, .3, 1]], fill: [[1, .48, .92], [.62, .42, 1], [.42, .52, 1]], tint: [[.82, .54, 1], [.55, .28, 1]], edge: [.92, .82, 1], sparks: [[.86, .6, 1], [1, .62, .92]], glow: [['rgb(176 100 255 / .8)', 2.6], ['rgb(255 110 220 / .6)', .64]] },
   };
   const kindOf = el => KINDS[el.dataset.gem] ? el.dataset.gem : 'coin';
   // Tests read the cuts without a page.
@@ -128,24 +132,25 @@
 void main(){vec3 w=uR*aP*uS+uT;vP=w;vN=uR*aN;vM=aN;vB=aB;gl_Position=uVP*vec4(w,1.);}`;
   // Light comes from a studio: an ice-blue sky, a white softbox that circles the stone
   // and two coloured fills. Inside, light refracts in, bounces off the pavilion and
-  // comes back out, a little apart for red, green and blue: the stone's fire.
-  const GEM_FS = `precision highp float;varying vec3 vN,vP,vB,vM;uniform vec3 uEye,uSkyLo,uSkyHi,uFill1,uFill2,uFill3,uTintA,uTintB,uEdgeC;uniform float uTime,uEdge;
+  // comes back out, a little apart for red, green and blue: the stone's fire. Facets
+  // half a turn apart bend the light alike, so a film of half a turn has no seam.
+  const GEM_FS = `precision highp float;varying vec3 vN,vP,vB,vM;uniform vec3 uEye,uSkyLo,uSkyHi,uFill1,uFill2,uFill3,uTintA,uTintB,uEdgeC;uniform float uSoft,uGlint,uEdge;
 vec3 env(vec3 d){d=normalize(d);float y=d.y;vec3 c=mix(uSkyLo,uSkyHi,smoothstep(-.3,1.,y));
-float a=uTime*.35;c+=vec3(1.)*pow(max(dot(d,normalize(vec3(cos(a),.8,sin(a)))),0.),30.)*4.2;
+float a=uSoft;c+=vec3(1.)*pow(max(dot(d,normalize(vec3(cos(a),.8,sin(a)))),0.),30.)*4.2;
 c+=vec3(1.,.98,.95)*pow(max(dot(d,normalize(vec3(-.8,.5,.3))),0.),40.)*3.2;
 c+=uFill1*pow(max(dot(d,normalize(vec3(.2,.3,.95))),0.),14.)*2.2;
 c+=uFill2*pow(max(dot(d,normalize(vec3(.6,-.2,-.8))),0.),10.)*2.;
 c+=uFill3*pow(max(dot(d,normalize(vec3(-.5,-.3,-.8))),0.),12.)*1.3;return c;}
 vec3 turn(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);}
 void main(){vec3 N=normalize(vN),V=normalize(uEye-vP);float ndv=clamp(dot(N,V),0.,1.);vec3 R=reflect(-V,N);
-float facet=atan(vM.z,vM.x)*5.+vM.y*7.;vec3 fire;
+float facet=atan(vM.z,vM.x)*4.+vM.y*7.;vec3 fire;
 vec3 t=refract(-V,N,1./2.3);fire.r=env(turn(vec3(t.x,-t.y,t.z),facet)).r;
 t=refract(-V,N,1./2.42);fire.g=env(turn(vec3(t.x,-t.y,t.z),facet+.07)).g;
 t=refract(-V,N,1./2.56);fire.b=env(turn(vec3(t.x,-t.y,t.z),facet+.14)).b;
 vec3 tint=mix(uTintA,uTintB,smoothstep(.15,-.6,vM.y));
 vec3 col=fire*mix(tint,vec3(1.),.3)*1.4+tint*.16;col=mix(col,env(turn(R,facet*.25)),.04+.96*pow(1.-ndv,5.));
 float e=min(min(vB.x,vB.y),vB.z);col+=uEdgeC*(1.-smoothstep(uEdge*.35,uEdge,e))*.3;
-col+=pow(max(dot(R,normalize(vec3(sin(uTime*1.1),.85,cos(uTime*1.1)))),0.),260.)*6.;
+col+=pow(max(dot(R,normalize(vec3(sin(uGlint),.85,cos(uGlint)))),0.),260.)*6.;
 col=col/(1.+col*.18);gl_FragColor=vec4(pow(col,vec3(.9)),1.);}`;
   const SPARK_VS = `attribute vec4 aO,aL;uniform mat4 uVP;uniform vec3 uSparkA,uSparkB;uniform float uTime,uScale,uBoost,uOrbit,uLift;varying vec3 vC;varying float vA;
 void main(){float a=aO.z+uTime*aO.w*(1.+uBoost*2.5);vec3 p=vec3(cos(a)*aO.x,aL.w,sin(a)*aO.x)*uOrbit;
@@ -257,9 +262,10 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
       const gl = this.gl, s = cutOf(kind);
       return this.cuts[kind] || (this.cuts[kind] = { count: s.count, attrs: [attribute(gl, this.gem, 'aP', s.pos, 3), attribute(gl, this.gem, 'aN', s.nor, 3), attribute(gl, this.gem, 'aB', s.bar, 3)] });
     }
-    draw(time, yaw, pitch, boost, kind = this.kind) {
-      const gl = this.gl, c = this.canvas, u = this.gemU, cut = this.cut(kind);
-      gl.viewport(0, 0, c.width, c.height);
+    // Clears the canvas and lights it for one kind of stone.
+    stage(kind) {
+      const gl = this.gl, u = this.gemU, cut = this.cut(kind);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
       // Depth is cleared only while depth writes are on; the sparkles turn them off.
       gl.depthMask(true);
       gl.clearColor(0, 0, 0, 0);
@@ -269,14 +275,35 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
       gl.useProgram(this.gem);
       cut.attrs.forEach(bind => bind());
       light(gl, u, kind);
-      gl.uniformMatrix3fv(u('uR'), false, rotation(yaw, pitch));
       gl.uniformMatrix4fv(u('uVP'), false, this.vp);
       gl.uniform3fv(u('uEye'), this.eye);
       gl.uniform3fv(u('uT'), [0, 0, 0]);
       gl.uniform1f(u('uS'), 1);
-      gl.uniform1f(u('uTime'), time);
       gl.uniform1f(u('uEdge'), this.large ? .018 : .04);
+      return cut;
+    }
+    pose(cut, yaw, pitch, soft, glint) {
+      const gl = this.gl, u = this.gemU;
+      gl.uniformMatrix3fv(u('uR'), false, rotation(yaw, pitch));
+      gl.uniform1f(u('uSoft'), soft);
+      gl.uniform1f(u('uGlint'), glint);
       gl.drawArrays(gl.TRIANGLES, 0, cut.count);
+    }
+    // Half a turn side by side: `count` pictures from number `from` of `of`, each `cell` wide with the stone `size` wide in its middle.
+    row(kind, from, count, of, size, cell) {
+      const gl = this.gl, c = this.canvas, edge = (cell - size) / 2;
+      if (c.width !== cell * count || c.height !== cell) { c.width = cell * count; c.height = cell; }
+      const cut = this.stage(kind);
+      for (let i = 0; i < count; i++) {
+        const round = (from + i) / of * 2 * Math.PI;
+        gl.viewport(i * cell + edge, edge, size, size);
+        this.pose(cut, round / 2, .06 * Math.sin(round), 1.1, round);
+      }
+      cut.attrs.forEach(bind => bind.off());
+    }
+    draw(time, yaw, pitch, boost, kind = this.kind) {
+      const gl = this.gl, c = this.canvas, cut = this.stage(kind);
+      this.pose(cut, yaw, pitch, time * .35, time * 1.1);
       cut.attrs.forEach(bind => bind.off());
       if (!this.spark) return;
       const s = this.sparkU;
@@ -367,7 +394,8 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
       light(gl, u, 'coin');
       gl.uniformMatrix4fv(u('uVP'), false, vp);
       gl.uniform3fv(u('uEye'), eye);
-      gl.uniform1f(u('uTime'), t);
+      gl.uniform1f(u('uSoft'), t * .35);
+      gl.uniform1f(u('uGlint'), t * 1.1);
       gl.uniform1f(u('uEdge'), .03);
       const turn = t * .22 + heap.phase, cos = Math.cos(turn), sin = Math.sin(turn);
       for (const stone of heap.stones) {
@@ -399,70 +427,269 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
     }
   }
 
-  let shared = null, heaps = null, raf = 0, lastSmall = 0, lastHeap = 0, boostUntil = 0;
-  const small = new Map(), visible = new Set(), heroes = [], piles = new Map(), shownPiles = new Set();
-  let spun = 0, spunAt = 0;
-  // The small stones share one angle that turns faster for a moment after a hover.
-  function angle(t) {
-    const dt = Math.min(.1, t - spunAt);
-    spunAt = t;
-    spun += dt * (.9 + (performance.now() / 1000 < boostUntil ? 5 : 0));
-    return spun;
+  let shared, heaps = null, raf = 0;
+  // The stones of the page: all of them, those drawn as they turn, the wallet's large ones and the heaps.
+  const stones = new Map(), live = new Set(), heroes = [], piles = new Map(), shownPiles = new Set();
+  // A window over the page covers its stones (motion.js): they stand until it closes.
+  const covered = el => document.documentElement.classList.contains('is-covered') && !el.closest('dialog');
+  // Getting the graphics stops the page for a moment, so the first stones wait until it has been shown.
+  let awake = false;
+  const painted = new Promise(done => (window.requestIdleCallback || setTimeout)(done, { timeout: 700 }));
+  painted.then(() => {
+    awake = true;
+    for (const s of stones.values()) if (s.seen) dress(s);
+    wake();
+  });
+  // The hidden canvas is made for the first stone that needs it; where WebGL is missing there is none.
+  function camera() {
+    if (shared === undefined) try { shared = new Stone(document.createElement('canvas'), false); } catch { shared = null; }
+    if (!shared) throw new Error('no WebGL');
+    return shared;
   }
+  // Without WebGL the drawn picture of the stone shows, and only then does it shine (layout.css).
+  function flat(el) {
+    el.classList.add('is-flat');
+    document.documentElement.classList.add('flat-coins');
+  }
+  const ready = el => { if (!el.classList.contains('is-ready')) el.classList.add('is-ready'); };
   function measure(el, canvas) {
     const box = el.getBoundingClientRect();
     const size = Math.max(16, Math.round(Math.max(box.width, box.height) * ratio()));
     if (canvas.width !== size) canvas.width = canvas.height = size;
     return size;
   }
-  const ready = el => { if (!el.classList.contains('is-ready')) el.classList.add('is-ready'); };
+  // A stone's own canvas takes the frame of the hidden one.
+  function canvasOf(s) {
+    if (!s.canvas) {
+      s.canvas = document.createElement('canvas');
+      s.pen = s.canvas.getContext('2d');
+      s.el.prepend(s.canvas);
+    }
+    const wide = s.canvas.width;
+    if (measure(s.el, s.canvas) !== wide) s.drawn = false;
+  }
+  function copy(s) {
+    const { width, height } = s.canvas;
+    s.pen.clearRect(0, 0, width, height);
+    s.pen.drawImage(shared.canvas, 0, 0, width, height);
+    s.drawn = true;
+    ready(s.el);
+  }
+
+  // A film is half a turn of a stone together with its glow: FRAMES pictures in rows of WIDE, each
+  // ROOMY times as wide as the stone. It is shot once, row by row, and the browser keeps it, so the
+  // next page plays it at once. SIZES are the widths of stones, in points of the page, that have a
+  // film; a larger stone is drawn as it turns.
+  const FRAMES = 80, WIDE = 10, ROOMY = 1.5, TURN = 3490, SIZES = [20, 36], KEPT = 'mcdev-stones-1';
+  const REEL = Array.from({ length: FRAMES + 1 }, (_, i) => {
+    const at = Math.min(i, FRAMES - 1);
+    return { offset: i / FRAMES, easing: 'steps(1, end)', transform: `translate(${-(at % WIDE) * 100 / WIDE}%, ${-Math.floor(at / WIDE) * 100 * WIDE / FRAMES}%)` };
+  });
+  async function shoot(kind, most, size, bare) {
+    await painted;
+    const stone = camera(), cell = Math.round(size * ROOMY), film = document.createElement('canvas');
+    film.width = cell * WIDE;
+    film.height = cell * FRAMES / WIDE;
+    const pen = film.getContext('2d'), far = film.width * 2;
+    pen.imageSmoothingQuality = 'high';
+    // A slow machine gets its page back between the rows.
+    let since = performance.now();
+    const breath = async () => {
+      if (performance.now() - since < 8) return;
+      await new Promise(done => setTimeout(done));
+      since = performance.now();
+    };
+    for (let i = 0; i < FRAMES; i += WIDE) {
+      await breath();
+      stone.row(kind, i, WIDE, FRAMES, size * 2, cell * 2);
+      pen.drawImage(stone.canvas, 0, i / WIDE * cell, film.width, cell);
+    }
+    // The glow alone goes behind the stones: the picture itself stays outside, its shadow falls back in.
+    pen.globalCompositeOperation = 'destination-over';
+    for (const [colour, reach] of bare ? [] : KINDS[kind].glow) {
+      await breath();
+      pen.shadowColor = colour;
+      pen.shadowBlur = size / most * reach * 2;
+      pen.shadowOffsetX = far;
+      pen.drawImage(film, -far, 0);
+    }
+    return film;
+  }
+  // Where the browser keeps nothing, every page shoots its own.
+  async function kept(key) {
+    try { return await (await (await caches.open(KEPT)).match('/film/' + key))?.blob(); } catch { return null; }
+  }
+  async function keep(key, blob) {
+    try {
+      await (await caches.open(KEPT)).put('/film/' + key, new Response(blob));
+      for (const name of await caches.keys()) if (name.startsWith('mcdev-stones-') && name !== KEPT) caches.delete(name);
+    } catch {}
+  }
+  // The rule of a film goes into the page's own sheet: another site's would not let it in.
+  const films = new Map(), own = [...document.styleSheets].find(sheet => { try { return sheet.cssRules; } catch { return false; } });
+  let busy = Promise.resolve();
+  // The name of the class that puts the film on a reel.
+  function filmOf(kind, most, size, bare) {
+    const key = `${kind}-${most}-${size}${bare ? '-bare' : ''}`;
+    if (!films.has(key)) films.set(key, (async () => {
+      let blob = await kept(key);
+      if (!blob) {
+        const film = await (busy = busy.catch(() => {}).then(() => shoot(kind, most, size, bare)));
+        blob = await new Promise(done => film.toBlob(done, 'image/webp', .92));
+        keep(key, blob);
+      }
+      const reader = new FileReader();
+      await new Promise((done, failed) => { reader.onload = done; reader.onerror = failed; reader.readAsDataURL(blob); });
+      const picture = new Image();
+      picture.src = reader.result;
+      await picture.decode();
+      own.insertRule(`.film-${key} > stone-reel { background-image: url(${reader.result}) }`, own.cssRules.length);
+      return 'film-' + key;
+    })());
+    return films.get(key);
+  }
+  // All reels keep one time, which stands while a window covers the page, so the stones turn together.
+  let stood = 0, since = 0;
+  const pace = () => reduce.matches ? .6 : 1;
+  function play(s) {
+    if (!s.turn) return;
+    s.box.hidden = !s.seen;
+    if (!s.seen || covered(s.el)) s.turn.pause();
+    else if (s.turn.playState !== 'running') { s.turn.playbackRate = pace(); s.turn.startTime = stood; }
+  }
+  async function film(s, wide) {
+    // A picture takes whole pixels of the screen, or every second one would be a blur.
+    const scale = window.devicePixelRatio || 1, cell = Math.round(wide * ROOMY * scale) / scale;
+    const most = SIZES.find(most => wide <= most + .5), size = Math.round(most * Math.min(2, scale)), ask = size + ' ' + cell;
+    if (s.ask === ask) return;
+    s.ask = ask;
+    // While its film is being shot a stone stands still.
+    const late = setTimeout(async () => {
+      await painted;
+      if (s.ask !== ask || s.box) return;
+      canvasOf(s);
+      const stone = camera();
+      stone.canvas.width = stone.canvas.height = s.canvas.width * 2;
+      stone.draw(3, 0, 0, 0, s.kind);
+      copy(s);
+    }, 150);
+    // The button «Заработать» gives its stone a glow of its own.
+    const name = await filmOf(s.kind, most, size, !!s.el.closest('.earn-button'));
+    clearTimeout(late);
+    if (s.ask !== ask) return;
+    s.canvas?.remove();
+    s.canvas = null;
+    if (!s.box) {
+      s.box = document.createElement('stone-film');
+      s.box.append(s.reel = document.createElement('stone-reel'));
+      s.el.prepend(s.box);
+      s.turn = s.reel.animate(REEL, { duration: TURN, iterations: Infinity });
+      s.turn.pause();
+    }
+    s.box.className = name;
+    s.box.style.width = s.box.style.height = cell + 'px';
+    s.box.style.left = s.box.style.top = (wide - cell) / 2 + 'px';
+    s.reel.style.width = cell * WIDE + 'px';
+    s.reel.style.height = cell * FRAMES / WIDE + 'px';
+    s.el.classList.add('is-film');
+    play(s);
+    ready(s.el);
+  }
+  // A stone goes on film or gets a canvas of its own, by how wide it is now.
+  function dress(s) {
+    const box = s.el.getBoundingClientRect(), wide = Math.max(box.width, box.height);
+    if (wide <= SIZES.at(-1) + .5) {
+      live.delete(s);
+      film(s, wide).catch(() => flat(s.el));
+      play(s);
+      return;
+    }
+    if (!awake) return;
+    try { camera(); } catch { flat(s.el); return; }
+    canvasOf(s);
+    live.add(s);
+  }
+
+  // The large stones share one angle and copy the frame of the hidden canvas. Thirty pictures a second
+  // are enough for a stone that nobody holds, in one frame with all that draws by itself
+  // (frontend/beat.mjs); the wallet's own gets every frame while the machine keeps up.
+  let drawn = 0, before = 0, gap = 16;
+  // Where the processor draws for the graphics card, each picture of a large stone takes a fifth of a
+  // second away from the page. After five late ones in a row the stones stand and try again later: until
+  // then only what somebody turns, what grows and what has no picture yet is drawn.
+  let slow = 0, tired = false, rest = 20000;
+  const turns = {
+    stone: s => !covered(s.el) && !(tired && s.drawn),
+    heap: el => !covered(el) && !(tired && piles.get(el).until < performance.now()),
+    hero: h => h.visible && !covered(h.el) && !(tired && h.drawn && !h.drag && Math.abs(h.speed - .7) < .05),
+  };
+  function weigh(late) {
+    slow = late > 30 ? slow + 1 : 0;
+    if (tired || slow < 5) return;
+    tired = true;
+    setTimeout(() => { tired = false; slow = 0; wake(); }, rest);
+    rest *= 3;
+  }
   function paint(now) {
     raf = 0;
-    const t = now / 1000 * (reduce.matches ? .6 : 1);
-    if (shared && visible.size && now - lastSmall > 32) {
-      lastSmall = now;
-      const yaw = angle(t), pitch = .1 * Math.sin(t * .8), kinds = new Map();
-      for (const el of visible) {
-        const kind = small.get(el).kind;
-        if (!kinds.has(kind)) kinds.set(kind, []);
-        kinds.get(kind).push(el);
+    const t = now / 1000 * pace(), last = window.mcBeat || 0, due = now <= last || now - last > 26, passed = now - before, start = performance.now();
+    if (passed < 200) gap += (passed - gap) * .05;
+    before = now;
+    if (due) {
+      const dt = Math.min(.1, (now - drawn) / 1000), kinds = new Map();
+      window.mcBeat = drawn = now;
+      for (const s of live) if (turns.stone(s)) kinds.set(s.kind, [...kinds.get(s.kind) || [], s]);
+      for (const [kind, list] of kinds) {
+        const stone = camera(), size = Math.min(320, Math.max(...list.map(s => s.canvas.width)) * 2);
+        if (stone.canvas.width !== size) stone.canvas.width = stone.canvas.height = size;
+        stone.draw(t, t * .9, .1 * Math.sin(t * .8), 0, kind);
+        list.forEach(copy);
       }
-      for (const [kind, els] of kinds) {
-        const size = Math.min(160, Math.max(...els.map(el => small.get(el).canvas.width)) * 2);
-        if (shared.canvas.width !== size) shared.canvas.width = shared.canvas.height = size;
-        shared.draw(t, yaw, pitch, 0, kind);
-        for (const el of els) {
-          const c = small.get(el).canvas, ctx = c.getContext('2d');
-          ctx.clearRect(0, 0, c.width, c.height);
-          ctx.drawImage(shared.canvas, 0, 0, c.width, c.height);
-          ready(el);
-        }
-      }
+      for (const el of shownPiles) if (turns.heap(el)) framePile(el, piles.get(el), t, now / 1000, dt);
     }
-    if (heaps && shownPiles.size && now - lastHeap > 32) {
-      const dt = Math.min(.1, (now - lastHeap) / 1000);
-      lastHeap = now;
-      for (const el of shownPiles) framePile(el, piles.get(el), t, now / 1000, dt);
-    }
-    for (const h of heroes) if (h.visible) h.frame(t);
-    if (visible.size || shownPiles.size || heroes.some(h => h.visible)) raf = requestAnimationFrame(paint);
+    for (const h of heroes) if (turns.hero(h) && (due || quick(h))) h.frame(t);
+    if (due) weigh(Math.max(performance.now() - start, passed < 2000 ? passed - 50 : 0));
+    wake(!due);
   }
-  const wake = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  const quick = h => h.drag || gap < 24;
+  function wake(missed) {
+    if (raf) return;
+    const shown = heroes.filter(turns.hero);
+    if (shown.some(quick)) raf = requestAnimationFrame(paint);
+    else if (shown.length || [...live].some(turns.stone) || [...shownPiles].some(turns.heap))
+      raf = missed ? requestAnimationFrame(paint) : setTimeout(() => requestAnimationFrame(paint), 21);
+  }
   const watch = new IntersectionObserver(entries => {
-    for (const e of entries) {
-      const s = small.get(e.target);
+    for (const { target, isIntersecting, boundingClientRect: { width } } of entries) {
+      const s = stones.get(target);
       if (!s) continue;
-      if (e.isIntersecting && e.boundingClientRect.width > 0) { measure(e.target, s.canvas); visible.add(e.target); } else visible.delete(e.target);
+      s.seen = isIntersecting && width > 0;
+      if (s.seen) dress(s);
+      else { live.delete(s); play(s); }
     }
+    wake();
+  }, { rootMargin: '60px' });
+  document.addEventListener('coverchange', () => {
+    const now = document.timeline.currentTime;
+    if (document.documentElement.classList.contains('is-covered')) since = now;
+    else stood += now - since;
+    for (const s of stones.values()) play(s);
     wake();
   });
 
-  function hero(el) {
-    const canvas = document.createElement('canvas');
+  async function hero(el) {
+    const canvas = document.createElement('canvas'), stage = el.closest('.crystal-stage') || el;
+    stage.classList.add('is-3d');
+    el.classList.add('is-3d');
+    await painted;
     let stone;
-    try { stone = new Stone(canvas, true, kindOf(el)); } catch { el.classList.add('is-flat'); return false; }
-    const stage = el.closest('.crystal-stage') || el;
-    const h = { visible: false, yaw: 0, pitch: 0, speed: .7, drag: null, boost: 0, last: 0 };
+    try { stone = new Stone(canvas, true, kindOf(el)); } catch {
+      stage.classList.remove('is-3d');
+      el.classList.remove('is-3d');
+      flat(el);
+      return;
+    }
+    const h = { el, visible: false, yaw: 0, pitch: 0, speed: .7, drag: null, boost: 0, last: 0 };
     h.frame = t => {
       const dt = Math.min(.05, t - (h.last || t));
       h.last = t;
@@ -470,6 +697,7 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
       if (!h.drag) { h.speed += (.7 - h.speed) * Math.min(1, dt * 1.6); h.yaw += h.speed * dt; h.pitch *= 1 - Math.min(1, dt * 2); }
       h.boost = Math.max(0, h.boost - dt * 1.3);
       stone.draw(t, h.yaw, h.pitch + .08 * Math.sin(t * .7), h.boost);
+      h.drawn = true;
       ready(el);
     };
     // Dragging turns the stone; letting go keeps the spin and slows it back down.
@@ -490,12 +718,9 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
     const release = () => { h.drag = null; h.speed = Math.max(-14, Math.min(14, h.speed)); };
     stage.addEventListener('pointerup', release);
     stage.addEventListener('pointercancel', release);
-    new IntersectionObserver(([e]) => { h.visible = e.isIntersecting; wake(); }).observe(stage);
-    stage.classList.add('is-3d');
-    el.classList.add('is-3d');
     el.prepend(canvas);
     heroes.push(h);
-    return true;
+    new IntersectionObserver(([e]) => { h.visible = e.isIntersecting; wake(); }).observe(stage);
   }
 
   // A heap follows its data-pile: stones grow in at the foot or shrink away.
@@ -510,6 +735,7 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
     }
     heap.count = n;
     heap.fit = Math.max(0, Math.min(24, parseInt(el.dataset.pileFit, 10) || 0));
+    heap.until = performance.now() + 2500;
     wake();
   }
   function framePile(el, heap, t, real, dt) {
@@ -521,6 +747,14 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
     const own = reachOf(heap.count), view = reachOf(Math.max(heap.count, heap.fit)), k = heap.seen ? Math.min(1, dt * 5) : 1;
     const goal = { reach: view.reach, mid: view.mid, tall: view.tall, own: own.reach, ownMid: own.mid, lift: view.mid - view.tall / 2 - (own.mid - own.tall / 2) };
     for (const key in goal) heap[key] += (goal[key] - heap[key]) * k;
+    if (heaps === null) try { heaps = new Heaps(); } catch { heaps = false; }
+    if (!heaps) {
+      shownPiles.delete(el);
+      heap.canvas.remove();
+      el.classList.remove('is-3d');
+      flat(el);
+      return;
+    }
     heap.seen = true;
     while (heap.stones.length > heap.count && heap.stones.at(-1).gone && real - heap.stones.at(-1).gone > .3) heap.stones.pop();
     heaps.draw(w, h, heap, t, real);
@@ -529,13 +763,16 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
     ready(el);
   }
   const watchPiles = new IntersectionObserver(entries => {
-    for (const e of entries) if (e.isIntersecting && e.boundingClientRect.width > 0) shownPiles.add(e.target); else shownPiles.delete(e.target);
+    for (const e of entries) if (e.isIntersecting && e.boundingClientRect.width > 0) {
+      shownPiles.add(e.target);
+      const heap = piles.get(e.target);
+      if (!heap.seen) heap.until = performance.now() + 2500;
+    } else shownPiles.delete(e.target);
     wake();
   });
   function attachPile(el) {
     if (piles.has(el) || el.classList.contains('is-flat')) return;
-    if (heaps === null) { try { heaps = new Heaps(); } catch { heaps = false; } }
-    if (!heaps) { el.classList.add('is-flat'); return; }
+    if (heaps === false) { flat(el); return; }
     const canvas = document.createElement('canvas');
     el.prepend(canvas);
     el.classList.add('is-3d');
@@ -547,19 +784,19 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
   }
 
   function attach(el) {
-    if (small.has(el) || el.classList.contains('is-3d') || el.classList.contains('is-flat')) return;
+    if (stones.has(el) || el.classList.contains('is-3d') || el.classList.contains('is-flat')) return;
     if (el.closest('.crystal-stage')) { hero(el); return; }
-    if (!shared) {
-      try { shared = new Stone(document.createElement('canvas'), false); } catch { shared = false; }
-    }
-    if (!shared) { el.classList.add('is-flat'); return; }
-    const canvas = document.createElement('canvas');
-    el.prepend(canvas);
+    const s = { el, kind: kindOf(el), seen: false };
     el.classList.add('is-3d');
-    small.set(el, { canvas, kind: kindOf(el) });
+    stones.set(el, s);
     watch.observe(el);
     // Pointing at a balance spins its crystal quickly for a moment.
-    el.closest('a,button')?.addEventListener('pointerenter', () => { boostUntil = performance.now() / 1000 + .9; wake(); });
+    el.closest('a,button')?.addEventListener('pointerenter', () => {
+      if (s.turn?.playState !== 'running') return;
+      s.turn.updatePlaybackRate(6.5);
+      clearTimeout(s.calm);
+      s.calm = setTimeout(() => s.turn.updatePlaybackRate(pace()), 900);
+    });
   }
   const scan = root => {
     root.querySelectorAll?.('.coin:not(.is-3d):not(.is-flat)').forEach(attach);
@@ -572,6 +809,11 @@ float a=clamp((core+rays*.55)*vA,0.,1.);gl_FragColor=vec4(mix(vC,vec3(1.),core)*
       if (n.matches('.coin')) attach(n); else if (n.matches('.crystal-pile')) attachPile(n); else scan(n);
     }
   }).observe(document.body, { childList: true, subtree: true });
-  reduce.addEventListener?.('change', wake);
-  addEventListener('resize', () => { for (const el of visible) measure(el, small.get(el).canvas); wake(); });
+  reduce.addEventListener?.('change', () => { for (const s of stones.values()) if (s.turn) s.turn.updatePlaybackRate(pace()); wake(); });
+  addEventListener('resize', () => {
+    for (const s of stones.values()) if (s.seen) dress(s);
+    for (const h of heroes) h.drawn = false;
+    for (const heap of piles.values()) heap.until = performance.now() + 300;
+    wake();
+  });
 })();

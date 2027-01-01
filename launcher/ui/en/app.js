@@ -136,7 +136,7 @@ const s = {
   viewSeq: 0,
   dialogSeq: 0,
   filesSeq: 0,
-  settings: { motion: true, sounds: true, calls: true, music: true, ahead: true, volume: 100, ...(saved("settings") || {}) },
+  settings: { motion: true, sounds: true, calls: true, music: true, ahead: true, servers: true, volume: 100, ...(saved("settings") || {}) },
 };
 const active = () => s.profiles.find((p) => p.id === s.active) || s.profiles[0];
 const opts = (map, value) =>
@@ -689,7 +689,48 @@ async function forumClientProfile() {
     /* Fabric's list of loaders did not answer: the next start tries again. */
   }
 }
+/* A profile may belong to a server: «Играть» on it goes straight there. The one the launcher offers is
+   the server of mcDev: a profile of its own with mcDev Client, made when the player asks for it. */
+const bound = {
+  all: () => saved("server-profiles") || {},
+  of: (p) => (p && bound.all()[p.id]) || null,
+  set(id, x) {
+    store("server-profiles", { ...bound.all(), [id]: { id: x.id, title: x.title, host: x.host, port: x.port, edition: "java" } });
+  },
+};
+const own = {
+  server: null,
+  html: (x) =>
+    `${safeImage(x.icon_url) ? `<img alt="" src="${safeImage(x.icon_url)}">` : art("server")}<div class="own-text"><strong>mcDev server</strong><p>A separate profile with mcDev Client. “Play” in it joins the server right away; your other profiles stay as they are.</p><small>${[x.host, x.online && Number(x.players) ? plural(Number(x.players), ["player","players","players"]) + " now" : ""].filter(Boolean).map(e).join(" · ")}</small></div><div class="actions">${btn("own-server", icon("plus") + "Add the profile")}<button type="button" class="icon-btn" data-action="own-hide" aria-label="Don’t show again" title="Don’t show again">${icon("close")}</button></div>`,
+  async show(seq) {
+    const has = s.profiles.some((p) => bound.of(p)?.host === "mc.mcdev.su");
+    if (has || saved("own-server-hidden")) return;
+    const r = await invoke("browse", { section: "servers", query: { kind: "own", page: 1 } }).catch(() => null);
+    const x = r?.items?.[0],
+      box = $("#own-server");
+    if (!x || !box || seq !== s.viewSeq) return;
+    own.server = x;
+    box.innerHTML = own.html(x);
+    box.hidden = false;
+  },
+  // The version the launcher starts new profiles on, when the server lets it in.
+  game: (x) => (serverAccepts(x.game_version, defaultGame) ? defaultGame : serverMain(x) || defaultGame),
+  async add() {
+    const x = own.server;
+    if (!x) return;
+    await job(async () => {
+      showActivity("Preparing the mcDev server profile…");
+      const p = await invoke("create_profile", { name: "mcDev server", game: own.game(x), loader: "fabric" });
+      bound.set(p.id, x);
+      await profiles();
+      setActive(p.id);
+      toast("The “mcDev server” profile is ready. Press “Play” and the game opens right on the server");
+    });
+    if (s.tab === "library") library();
+  },
+};
 function profileArt(p) {
+  if (bound.of(p)) return art("server");
   const [name] = loaderArt[p?.loader] || loaderArt.vanilla;
   return art(name);
 }
@@ -974,9 +1015,10 @@ function library() {
     <div class="profile-grid">${tiles}<button class="profile-tile new" data-action="new">${icon("plus")}<strong>New profile</strong><small>Any version and mod loader</small></button></div></section>
     ${s.os === "android" ? "" : `<section class="stack" id="apps-section" hidden><div class="section-head"><h2>Other clients</h2></div><p class="faint apps-lead">Ready modpacks on engines of their own. The launcher will download the file from mcDev, check and start it, and offer an update when a new version is out on mcDev.</p><div class="app-grid" id="apps">${skeletons(1, "app")}</div></section>`}
     <form class="searchbar" id="library-search" role="search"><div class="field">${icon("search")}<input name="q" maxlength="100" placeholder="A mod, modpack, shaders or a map" aria-label="Search the catalog"></div><button class="btn primary">Search</button></form>
-    <section class="stack"><div class="section-head"><h2>Popular modpacks</h2><button class="btn small" data-nav-kind="modpack">The whole catalog ${icon("next")}</button></div><div class="card-grid" id="popular">${skeletons(4)}</div></section>
+    <section class="stack"><div class="own-server" id="own-server" hidden></div><div class="section-head"><h2>Popular modpacks</h2><button class="btn small" data-nav-kind="modpack">The whole catalog ${icon("next")}</button></div><div class="card-grid" id="popular">${skeletons(4)}</div></section>
   </div>`;
   const seq = s.viewSeq;
+  own.show(seq);
   if (s.os !== "android") {
     $("#apps-section").hidden = false;
     s.appsLoading = loadApps(seq);
@@ -1828,7 +1870,7 @@ async function leaveGame(g) {
 // The same once more. Into a friend's world the way is made anew: it has closed with the game.
 const playAgain = (target = s.again, item = null) => (target?.visit ? window.social.back(target.visit) : play(target, item));
 async function play(join = null, item = null, nick = s.nick, tight = false) {
-  const target = join || null;
+  const target = join || bound.of(active());
   if (!nick && target?.edition !== "bedrock") return nicknameDialog(() => play(join, item));
   if (!active() && (!target || target.edition !== "bedrock")) {
     newProfile();
@@ -1866,6 +1908,7 @@ async function play(join = null, item = null, nick = s.nick, tight = false) {
       look,
       speed: visSpeedFor(),
       tight,
+      servers: s.settings.servers,
     }).then(
       (message) => ({ message }),
       (err) => ({ err }),
@@ -2098,6 +2141,7 @@ function settingsView() {
     <section class="panel stack"><h3>Voice chat</h3><label class="check"><input type="checkbox" data-setting="calls" ${st.calls ? "checked" : ""}> Take calls from people who follow each other</label><label>Microphone<select id="mic-device"><option value="">The system’s own</option></select></label><label>Volume of the others<input type="range" min="0" max="100" value="${Number(st.volume ?? 100)}" data-setting="volume"></label><p class="faint" data-css="font-size:13px">Sound goes straight between those who talk, so they see each other’s IP addresses. The server of mcDev only brings you together.</p></section>
     <section class="panel stack"><h3>Music in the game</h3><label class="check"><input type="checkbox" data-setting="music" ${st.music ? "checked" : ""}> Show in the game what is playing now</label><div id="music" class="stack" hidden></div><p class="faint" data-css="font-size:13px">The mcDev Client island at the top of the screen shows the track ${s.os === "macos" ? "from Music or Spotify" : "from any player or browser tab"}, pauses it and switches it. There is nothing to sign in to, and the titles never leave your ${s.os === "android" ? "phone" : "computer"}.</p></section>
     <section class="panel stack"><h3>Quick launch</h3><label class="check"><input type="checkbox" data-setting="ahead" ${st.ahead ? "checked" : ""}> Prepare the chosen modpack in advance</label><p class="faint" data-css="font-size:13px">While the launcher is free it downloads the game and Java, so “Play” opens Minecraft at once. ${s.os === "android" ? "Mobile data is not spent on this" : "It does not do this on a metered network"}, and anything you do goes first.</p></section>
+    <section class="panel stack"><h3>Servers in the game</h3><label class="check"><input type="checkbox" data-setting="servers" ${st.servers ? "checked" : ""}> mcDev servers in “Multiplayer”</label><p class="faint" data-css="font-size:13px">They are at the very bottom of the list, your own servers stay where they are. In modpacks with mcDev Client the menu of the mod hides them, in the others this box does. A server you have removed in the game does not come back.</p></section>
     <section class="panel stack"><h3>Reports of launches and errors</h3><label class="check"><input type="checkbox" id="fault-notes" checked> Tell mcDev how launches and installations went</label><p class="faint" data-css="font-size:13px">After a launch we get the versions, the loading time and the result, and after a failure also its cause and the end of the log: this is how we find modpacks that do not open before you write to us. While you play, mcDev learns the modpack from the catalog and the server from the ranking, to count their playing time; the address of the server is replaced by a hash. Names of players, users and worlds, addresses of servers, sign-in keys and chat are cut out while still ${s.os === "android" ? "on a phone" : "on the computer"}.</p><div class="actions">${btn("support", icon("headset") + "Write to support")}</div></section>
     <section class="panel stack" id="placement-panel" hidden><h3>Installation and shortcuts</h3><div id="placement" class="stack"></div></section>
     <section class="panel stack settings-wide"><h3>Disk space</h3><div id="storage" class="stack">${skeletons(3, "row")}</div></section>
@@ -2811,6 +2855,13 @@ document.addEventListener("click", async (ev) => {
       }
       case "retry":
         await navigate(s.tab);
+        break;
+      case "own-server":
+        await own.add();
+        break;
+      case "own-hide":
+        store("own-server-hidden", true);
+        $("#own-server").hidden = true;
         break;
       case "retry-library":
         library();

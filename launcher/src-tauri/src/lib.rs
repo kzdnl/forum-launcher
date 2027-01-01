@@ -3,6 +3,7 @@ mod aftermath;
 mod apps;
 mod appearance;
 mod authlib;
+mod autoadd;
 mod background;
 mod client;
 mod crash;
@@ -841,6 +842,7 @@ async fn play(
     look: Option<appearance::GameLook>,
     speed: Option<speed::Speed>,
     tight: Option<bool>,
+    servers: Option<bool>,
 ) -> Result<String, Failure> {
     if !game::valid_nick(&nick) {
         return Err("Некорректный игровой ник".into());
@@ -894,9 +896,12 @@ async fn play(
             let _ = events.emit("progress", report);
         };
         let account = token.as_deref().filter(|_| !beside);
-        if let Err(e) = client::prepare(&progress, &state, &root, &selected, account).await {
+        let came = client::prepare(&progress, &state, &root, &selected, account).await;
+        if let Err(e) = &came {
             let _ = app.emit("progress", format!("mcDev Client пропущен: {e}"));
         }
+        deed.with_client(client::standing(&root, &selected, came.is_err()));
+        autoadd::offer(&state.http, &root, &selected, servers.unwrap_or(true)).await;
     }
     // A game started with the account proves to worlds of friends who joins them.
     let auth = match &token {
@@ -933,6 +938,10 @@ async fn play(
     })
     .await
     .unwrap_or_else(|e| Err(net::Stop::from("Запуск игры прервался. Попробуйте ещё раз.").because(e)));
+    // The last window of the build has closed.
+    if let Some(p) = build.as_ref().filter(|p| java && !state.games.holds(&p.id)) {
+        let _ = self::root(&told).and_then(|root| autoadd::take(&profiles::profile_dir(&root, &p.id)?));
+    }
     deed.end(&played);
     let played = faults::heard(&told, "start", build.as_ref(), played);
     if let (Err(stop), Some(p)) = (&played, &build) {

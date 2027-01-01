@@ -94,12 +94,15 @@ struct Level {
 }
 
 /// A reader of NBT that remembers nothing but its place.
-struct Tags<'a> {
+pub(crate) struct Tags<'a> {
     bytes: &'a [u8],
-    at: usize,
+    pub at: usize,
 }
 impl<'a> Tags<'a> {
-    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+    pub fn of(bytes: &'a [u8]) -> Self {
+        Tags { bytes, at: 0 }
+    }
+    pub fn take(&mut self, n: usize) -> Option<&'a [u8]> {
         let part = self.bytes.get(self.at..self.at.checked_add(n)?)?;
         self.at += n;
         Some(part)
@@ -110,15 +113,15 @@ impl<'a> Tags<'a> {
         let first = i64::from(*part.first()? as i8);
         Some(part[1..].iter().fold(first, |all, b| all << 8 | i64::from(*b)))
     }
-    fn length(&mut self) -> Option<usize> {
+    pub fn length(&mut self) -> Option<usize> {
         usize::try_from(self.number(4)?).ok()
     }
-    fn text(&mut self) -> Option<String> {
+    pub fn text(&mut self) -> Option<String> {
         let long = usize::from(u16::from_be_bytes(self.take(2)?.try_into().ok()?));
         Some(from_java(self.take(long)?))
     }
     /// The next tag of a table: its kind and name, or nothing at the end of the table.
-    fn next(&mut self) -> Option<Option<(u8, String)>> {
+    pub fn next(&mut self) -> Option<Option<(u8, String)>> {
         match self.take(1)?[0] {
             0 => Some(None),
             kind => Some(Some((kind, self.text()?))),
@@ -154,7 +157,7 @@ impl<'a> Tags<'a> {
         }
     }
     /// Goes through a table; what `each` does not read is passed over.
-    fn table(&mut self, each: &mut dyn FnMut(&mut Self, u8, &str) -> Option<bool>) -> Option<()> {
+    pub fn table(&mut self, each: &mut dyn FnMut(&mut Self, u8, &str) -> Option<bool>) -> Option<()> {
         while let Some((kind, name)) = self.next()? {
             if !each(self, kind, &name)? {
                 self.skip(kind, 0)?;
@@ -179,7 +182,7 @@ fn from_java(bytes: &[u8]) -> String {
     }
     String::from_utf16_lossy(&units)
 }
-fn to_java(text: &str) -> Vec<u8> {
+pub(crate) fn to_java(text: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len());
     for unit in text.encode_utf16() {
         match unit {
@@ -541,13 +544,71 @@ pub fn found(dir: &Path) -> Result<Vec<PathBuf>, Stop> {
     Ok(worlds)
 }
 
+/// What an archive of a map holds: its worlds and the sets of textures that lie beside them.
+pub struct Map {
+    pub worlds: Vec<PathBuf>,
+    pub looks: Vec<PathBuf>,
+}
+
+/// The archives of an unpacked one; those inside a world are its own.
+fn archives(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) -> io::Result<()> {
+    if dir.join("level.dat").is_file() {
+        return Ok(());
+    }
+    let mut all: Vec<PathBuf> = fs::read_dir(dir)?.flatten().map(|e| e.path()).collect();
+    all.sort();
+    for path in all {
+        if path.is_dir() && depth > 0 {
+            archives(&path, depth - 1, out)?;
+        } else if path.is_file() && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// Like `found`; a world that lies in one more archive is taken out of it.
+pub fn map(dir: &Path, progress: &Progress) -> Result<Map, Stop> {
+    let (mut all, mut looks) = (vec![], vec![]);
+    archives(dir, 2, &mut all)?;
+    let mut worlds = found(dir);
+    for file in all.into_iter().take(12) {
+        let Ok(zip) = install::open_zip(&file) else { continue };
+        let names: Vec<&str> = zip.file_names().collect();
+        if names.contains(&"pack.mcmeta") {
+            looks.push(file);
+        } else if worlds.is_err() && names.iter().any(|name| name.rsplit(['/', '\\']).next() == Some("level.dat")) {
+            drop(names);
+            let folder = file.with_extension("");
+            if !folder.exists() {
+                fs::create_dir(&folder)?;
+                install::unzip(progress, "Распаковка мира", &file, &folder)?;
+            }
+        }
+    }
+    if worlds.is_err() {
+        // What the outer archive is called says more than the one inside it.
+        worlds = found(dir).or(worlds);
+    }
+    Ok(Map { worlds: worlds?, looks })
+}
+
+/// Puts the textures of a map beside those of the build and names them; one that is there already stays.
+pub fn keep_looks(game: &Path, looks: &[PathBuf]) -> Vec<String> {
+    let to = game.join("resourcepacks");
+    let _ = fs::create_dir_all(&to);
+    let named = looks.iter().filter_map(|from| Some((from, from.file_name()?.to_str()?)));
+    named.filter(|(from, name)| !to.join(name).exists() && unheld(|| fs::rename(from, to.join(name))).is_ok()).map(|(_, name)| format!("«{}»", name.trim_end_matches(".zip"))).collect()
+}
+
 /// Takes the worlds out of an archive and puts them beside those of a build. `named` is how the
 /// archive itself is called, for a world that lies in it without a folder.
 fn take(root: &Path, profile: &str, archive: &Path, named: &str, progress: &Progress) -> Result<Vec<String>, Stop> {
     let there = game(root, profile)?;
     let stage = tempfile::Builder::new().prefix(".world-").tempdir_in(&there)?;
     install::unzip(progress, "Распаковка мира", archive, stage.path())?;
-    let worlds = found(stage.path())?;
+    let Map { worlds, looks } = map(stage.path(), progress)?;
+    keep_looks(&there, &looks);
     let saves = there.join("saves");
     fs::create_dir_all(&saves)?;
     let mut out = vec![];
@@ -881,12 +942,20 @@ mod tests {
         let mut two = take(root, &a, &deep, "deep.zip", &|_| {}).unwrap();
         two.sort();
         assert_eq!(two, ["Два", "Один"]);
+        // A world in one more archive with its textures beside it, as the authors of maps like to send them.
+        let inner = fs::read(made("inner.zip", &[("level.dat", &level), ("region/r.0.0.mca", b"1")])).unwrap();
+        let skin = fs::read(made("skin.zip", &[("pack.mcmeta", b"{}"), ("assets/a.png", b"1")])).unwrap();
+        let both = made("both.zip", &[("Карта/Остров тайн v3.zip", &inner), ("Карта/Остров тайн RP.zip", &skin), ("Карта/прочти.txt", b"")]);
+        assert_eq!(take(root, &a, &both, "both.zip", &|_| {}).unwrap(), ["Остров тайн v3"]);
+        assert!(game.join("saves/Остров тайн v3/region/r.0.0.mca").is_file() && game.join("resourcepacks/Остров тайн RP.zip").is_file());
+        let spaced = made("spaced.zip", &[("Путь самурая /saves/Сакура/level.dat", &level), ("Путь самурая /saves/Сакура/autosaves/1/level.dat", &level)]);
+        assert_eq!(take(root, &a, &spaced, "spaced.zip", &|_| {}).unwrap(), ["Сакура"]);
         let bedrock = made("b.zip", &[("level.txt", b""), ("levelname.txt", b"x"), ("db/1.ldb", b"")]);
         assert!(take(root, &a, &bedrock, "b.zip", &|_| {}).unwrap_err().to_string().contains("Bedrock"));
         assert!(take(root, &a, &made("no.zip", &[("mod.jar", b"")]), "no.zip", &|_| {}).is_err());
         let looks = made("looks.zip", &[("assets/minecraft/models/item/flint.json", b"{}")]);
         assert!(take(root, &a, &looks, "looks.zip", &|_| {}).unwrap_err().to_string().contains("набор ресурсов"));
-        assert_eq!(profiles::worlds(&profiles::profile_dir(root, &a).unwrap()).unwrap().len(), 3);
+        assert_eq!(profiles::worlds(&profiles::profile_dir(root, &a).unwrap()).unwrap().len(), 5);
     }
 
     #[test]

@@ -23,6 +23,16 @@ pub fn machine_id() -> Option<String> {
     registry("SOFTWARE\\Microsoft\\Cryptography", "MachineGuid")
 }
 
+/// Whether the processor is an ARM one: the launcher itself runs there as a program for x64.
+#[cfg(windows)]
+pub fn arm() -> bool {
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, IsWow64Process2};
+    let (mut own, mut machine) = (0, 0);
+    // SAFETY: the handle is the process itself, and both numbers live across the call.
+    let known = unsafe { IsWow64Process2(GetCurrentProcess(), &mut own, &mut machine) };
+    known != 0 && machine == 0xAA64
+}
+
 /// A word Windows keeps about itself, the same for programs of 32 and 64 bits.
 #[cfg(windows)]
 pub fn registry(key: &str, name: &str) -> Option<String> {

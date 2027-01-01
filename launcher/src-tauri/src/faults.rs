@@ -540,22 +540,18 @@ pub fn phone() -> &'static str {
 /// The system in a line: what its Java and its drivers depend on.
 #[cfg(windows)]
 fn system() -> String {
-    use windows_sys::Win32::{
-        Globalization::GetACP,
-        System::Threading::{GetCurrentProcess, IsWow64Process2},
-    };
+    use windows_sys::Win32::Globalization::GetACP;
     let about = |name: &str| crate::device::registry("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", name).unwrap_or_default();
     let build = about("CurrentBuildNumber");
-    let (mut own, mut machine) = (0, 0);
-    // SAFETY: the handle is the process itself, and both numbers live across the call.
-    let (known, page) = unsafe { (IsWow64Process2(GetCurrentProcess(), &mut own, &mut machine), GetACP()) };
-    let machine = if known != 0 && machine == 0xAA64 { "ARM64" } else { "x64" };
+    // SAFETY: the call takes nothing and only tells a number.
+    let page = unsafe { GetACP() };
+    let machine = if crate::device::arm() { "ARM64" } else { "x64" };
     let name = if build.parse().unwrap_or(0) >= 22000 { "11" } else { "10" };
     let system = format!("Windows {name} {} {build} {machine} cp{page} {}", about("DisplayVersion"), about("EditionID"));
-    match crate::video::cards() {
-        cards if cards.is_empty() => system,
-        cards => format!("{system} · {cards}"),
-    }
+    let processor = crate::device::registry("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString").unwrap_or_default();
+    let mut all = vec![system, crate::video::cards(), processor.split_whitespace().collect::<Vec<_>>().join(" ")];
+    all.retain(|part| !part.is_empty());
+    all.join(" · ")
 }
 #[cfg(target_os = "android")]
 fn system() -> String {
@@ -574,10 +570,12 @@ pub(crate) fn hardware() -> String {
     let said = std::process::Command::new("/usr/sbin/sysctl").args(["-n", "machdep.cpu.brand_string"]).output();
     said.map(|said| String::from_utf8_lossy(&said.stdout).trim().to_owned()).unwrap_or_default()
 }
-/// The kind of the desktop and the video cards by their numbers and drivers.
+/// The kind of the desktop, the processor and the video cards by their numbers and drivers.
 #[cfg(target_os = "linux")]
 pub(crate) fn hardware() -> String {
-    let mut all = vec![std::env::var("XDG_SESSION_TYPE").unwrap_or_default()];
+    let about = fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+    let processor = about.lines().find_map(|line| line.strip_prefix("model name")?.split_once(':').map(|(_, name)| name.trim().to_owned()));
+    let mut all = vec![std::env::var("XDG_SESSION_TYPE").unwrap_or_default(), processor.unwrap_or_default()];
     for n in 0..8 {
         let card = std::path::PathBuf::from(format!("/sys/class/drm/card{n}/device"));
         let about = |name: &str| fs::read_to_string(card.join(name)).map(|v| v.trim().trim_start_matches("0x").to_owned()).unwrap_or_default();

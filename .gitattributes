@@ -4,3 +4,5 @@ gradlew text eol=lf
 packs export-ignore
 # Goes to players of macOS as it is written here.
 internal/app/launcher-mac.sh text eol=lf
+# The plugin of a shop is built on Linux of these very bytes.
+plugin/** text eol=lf

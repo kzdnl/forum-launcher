@@ -41,6 +41,8 @@ pub struct Deed {
     pub release: String,
     /// Mods in the build; for `add` how many were asked for.
     pub mods: u32,
+    /// Whether mcDev Client is in the build, or why it is not (client.rs, standing).
+    pub client: String,
     /// How many times the game itself was started.
     pub tries: u32,
     /// Seconds from the press of the button to the game's process, or to the end of the work.
@@ -161,6 +163,9 @@ impl Going {
             k.deed.mods = mods as u32;
             k.log = log.to_owned();
         });
+    }
+    pub fn with_client(&self, word: &str) {
+        self.change(|k| k.deed.client = word.into());
     }
     /// The process has ended, and its log says how far it got.
     pub fn closed(&self, story: Story) {

@@ -22,8 +22,9 @@ use crate::desktop::win::AFTER;
 /// Microsoft's installer of WebView2: two megabytes that bring the rest, for one user without
 /// the rights of an administrator.
 const INSTALLER: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
-/// The page with the whole installer, for the browser.
-const PAGE: &str = "https://developer.microsoft.com/microsoft-edge/webview2/";
+/// The whole installer, for x64 and for ARM64. It brings WebView2 in itself, where the small one leaves
+/// the work to the updater of Edge, which a system may have lost.
+const WHOLE: [&str; 2] = ["https://go.microsoft.com/fwlink/?linkid=2124701", "https://go.microsoft.com/fwlink/?linkid=2099616"];
 
 pub fn wide(text: &str) -> Vec<u16> {
     std::ffi::OsStr::new(text).encode_wide().chain(Some(0)).collect()
@@ -99,10 +100,18 @@ pub fn ready() -> bool {
     crate::faults::tell_last(crate::faults::Note::new("launcher", "webview", said.as_str()), Duration::from_secs(6));
     let why = if said.is_empty() { said } else { format!("\n\nПричина: {said}") };
     if ask(
-        &format!("Установить WebView2 не получилось.{why}\n\nОткрыть страницу Microsoft, чтобы скачать его самостоятельно? Выберите на ней «Evergreen Standalone Installer» x64, установите и запустите лаунчер снова."),
+        &format!("Установить WebView2 не получилось.{why}\n\nСкачать в браузере полный установщик Microsoft, около 300 МБ? Когда он скачается, запустите его: лаунчер откроется сам."),
         MB_YESNO | MB_ICONERROR,
     ) {
-        let _ = Command::new("explorer.exe").arg(PAGE).spawn();
+        let _ = tauri_plugin_opener::open_url(WHOLE[usize::from(crate::device::arm())], None::<&str>);
+        // For half an hour the launcher looks whether the player has run it.
+        for _ in 0..900 {
+            std::thread::sleep(Duration::from_secs(2));
+            if present() {
+                std::thread::sleep(Duration::from_secs(3));
+                return true;
+            }
+        }
     }
     false
 }
