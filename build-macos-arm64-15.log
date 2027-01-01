@@ -1,0 +1,362 @@
+
+running 265 tests
+test activity::tests::reads_where_the_player_is ... ok
+test activity::tests::tells_the_site_a_name_of_the_server_and_not_its_address ... ok
+test activity::tests::reads_the_log_as_the_game_writes_it ... ok
+test aftermath::tests::a_letter_of_the_player_is_enough ... ok
+test aftermath::tests::a_window_closed_under_the_players_letter_makes_no_second_one ... ok
+test aftermath::tests::the_window_opens_again_until_the_profile_has_run_well ... ok
+test aftermath::tests::who_does_not_want_it_sends_nothing ... ok
+test aftermath::tests::a_fall_passed_by_is_told_all_the_same ... ok
+test apps::tests::keeps_the_checked_file_and_its_record ... ok
+test apps::tests::keys_name_one_folder ... ok
+test authlib::tests::an_old_game_asks_the_site_about_joining ... ok
+test appearance::tests::versions_before_1_8_go_without_the_bundled_mod ... ok
+test autoadd::tests::a_file_it_cannot_read_is_left_alone ... ok
+test autoadd::tests::only_what_the_game_can_join_is_shown ... ok
+test autoadd::tests::a_deleted_server_does_not_come_back ... ok
+test client::tests::a_mod_that_has_stopped_the_game_is_tried_again_after_a_rest ... ok
+test autoadd::tests::the_players_list_is_the_same_after_the_game ... ok
+test client::tests::finds_its_own_files ... ok
+test client::tests::a_start_that_something_else_has_stopped_does_not_count ... ok
+test client::tests::only_its_version_and_loader ... ok
+test client::tests::only_the_player_switches_the_mod_off ... ok
+test client::tests::the_mod_suspects_itself_only_when_nothing_else_is_named ... ok
+test client::tests::knows_whether_the_mod_lists_the_servers ... ok
+test crash::tests::a_file_gets_the_name_and_the_place_its_loader_can_read ... ok
+test appearance::tests::local_skin_integrity_and_game_config ... ok
+test crash::tests::a_cut_file_of_the_loader_itself_is_made_anew ... ok
+test crash::tests::a_list_of_errors_that_leads_nowhere_is_a_stop ... ok
+test crash::tests::a_game_hears_its_language_under_the_name_it_knows ... ok
+test crash::tests::a_lost_whole_screen_is_left_for_a_window ... ok
+test crash::tests::a_game_vulkan_fails_goes_on_with_opengl ... ok
+test crash::tests::a_mod_built_for_computers_is_named_on_a_phone ... ok
+test crash::tests::a_refused_helper_is_told_from_a_crash ... ok
+test crash::tests::an_old_game_that_stands_with_its_report_has_fallen ... ok
+test crash::tests::an_old_game_without_opengl_is_known_by_its_second_refusal ... ok
+test crash::tests::an_optifine_that_does_not_fit_is_named ... ok
+test crash::tests::java_that_lost_a_file ... ok
+test crash::tests::a_new_profile_starts_in_the_language_of_the_player ... ok
+test crash::tests::keeps_the_newest_of_the_files_of_a_mod ... ok
+test crash::tests::knows_when_its_own_mods_are_to_blame ... ok
+test crash::tests::puts_the_arguments_of_java_together ... ok
+test crash::tests::mods_that_do_not_go_together_are_told_by_the_library_they_miss ... ok
+test crash::tests::reads_the_version_of_java_beside_it ... ok
+test crash::tests::sweeps_the_memory_of_a_running_game_where_there_is_room ... ok
+test crash::tests::the_mod_that_refuses_another_is_known ... ok
+test crash::tests::reads_what_stopped_the_game ... ok
+test crash::tests::turns_the_early_window_off_and_keeps_the_rest ... ok
+test crash::tests::torn_settings_are_found_and_whole_ones_stay ... ok
+test deeds::tests::a_closed_launcher_tells_at_its_next_start ... ok
+test deeds::tests::a_start_of_the_game_tells_how_far_it_came ... ok
+test deeds::tests::an_installation_is_told_once_and_never_by_an_old_launcher ... ok
+test deeds::tests::what_stopped_the_game_is_told_before_the_kind_of_the_refusal ... ok
+test desktop::tests::every_licence_goes_with_the_program ... ok
+test desktop::tests::install_repairs_a_missing_loader_but_never_copies_an_unverified_one ... ok
+test desktop::tests::place_copies_the_program_and_its_notices ... ok
+test device::tests::marks_are_hashes_of_real_ids ... ok
+test device::tests::the_id_of_a_mac_is_read_from_its_registry ... ok
+test device::tests::this_system_has_an_id ... ok
+test ended::tests::a_report_of_macos_reads_like_one_of_java ... ok
+test ended::tests::a_start_that_ended_without_a_word_is_told_by_the_next_one ... ok
+test fall::tests::a_game_that_breaks_off ... ok
+test faults::tests::a_file_for_another_version_is_no_fault ... ok
+test faults::tests::a_letter_to_the_support_carries_the_last_fault ... ok
+test faults::tests::a_line_that_stays_dead_is_told_of_once ... ok
+test faults::tests::a_long_log_keeps_its_fault ... ok
+test faults::tests::a_work_left_in_the_middle_is_told_at_the_next_start ... ok
+test crash::tests::a_long_log_tells_of_its_first_errors ... ok
+test faults::tests::equal_faults_are_one_note ... ok
+test deeds::tests::the_switch_of_the_faults_holds_here_too_and_old_records_give_way ... ok
+test faults::tests::the_stacks_of_all_threads_do_not_push_out_the_log ... ok
+test faults::tests::nothing_about_the_person_leaves ... ok
+test film::hush::tests::a_page_gets_back_as_much_as_it_asked_for ... ok
+test faults::tests::what_was_told_beside_the_log_leaves_with_it ... ok
+test film::mp4::tests::a_film_is_whole_at_any_moment ... ok
+test film::mp4::tests::a_moment_is_written_at_once ... ok
+test film::mp4::tests::a_track_may_begin_late ... ok
+test film::mp4::tests::other_files_are_passed_by ... ok
+test film::pick::tests::a_film_goes_to_the_bin ... ok
+test faults::tests::notes_wait_for_the_site ... ok
+test film::post::tests::a_film_goes_there_once_even_when_a_word_is_to_be_mended ... ok
+test film::post::tests::a_film_is_stopped_before_the_site_is_asked_and_not_after ... ok
+test film::post::tests::a_large_film_is_not_even_begun ... ok
+test film::post::tests::a_film_of_yesterday_is_asked_about_by_its_number ... ok
+test film::post::tests::a_refusal_says_why_and_a_dead_line_is_noticed ... ok
+test film::shelf::tests::a_film_of_the_editor_appears_when_it_is_whole ... ok
+test film::shelf::tests::a_name_leads_nowhere_else ... ok
+test film::shelf::tests::a_title_becomes_a_name_of_a_file ... ok
+test film::shelf::tests::files_of_the_player_keep_their_numbers ... ok
+test film::shelf::tests::films_are_listed_read_and_renamed ... ok
+test film::shelf::tests::films_in_the_works_follow_a_recording_to_its_new_name ... ok
+test film::shelf::tests::lent_files_go_with_their_plans ... ok
+test film::shelf::tests::plans_are_kept_and_listed ... ok
+test film::shelf::tests::words_stay_as_long_as_a_plan_speaks_of_them ... ok
+test film::post::tests::an_answer_that_is_lost_is_asked_for_again_and_not_the_film ... ok
+test findings::tests::crash_report_wordings_become_findings ... ok
+test findings::tests::loader_ranges_read_as_predicates ... ok
+test findings::tests::loader_refusals_become_findings ... ok
+test findings::tests::neoforge_restrictions_read_as_predicates ... ok
+test findings::tests::the_first_mod_frame_of_the_root_cause_is_the_culprit ... ok
+test front::tests::a_process_ends_when_it_is_asked_to ... ok
+test game::tests::a_build_of_forge_is_named_as_in_its_repository ... ok
+test game::tests::a_loader_described_badly_comes_back ... ignored, Downloads the game. Set MCDEV_GAME_QA to an isolated directory and MCDEV_GAME_LOADER to fabric:VERSION.
+test game::tests::a_network_that_is_away_is_no_fault_of_the_mod ... ok
+test film::hush::tests::noise_goes_and_a_voice_stays_in_its_place ... ok
+test game::tests::a_start_is_used_while_it_is_whole ... ok
+test film::tunes::tests::a_piece_is_found_by_its_name_and_nothing_else_is ... ok
+test game::tests::launch_real_game ... ignored, Downloads Mojang runtime and starts a real game window. Set MCDEV_GAME_QA to an isolated directory.
+test game::tests::a_pass_waits_mends_or_gives_up ... ok
+test game::tests::offline_player_identity ... ok
+test game::tests::one_more_window_is_the_same_game_for_another_player ... ok
+test game::tests::the_forum_vouches_for_joins ... ok
+test game::tests::typed_server_addresses ... ok
+test gamelog::tests::a_game_that_was_left_has_not_fallen ... ok
+test gamelog::tests::a_log_tells_how_far_the_game_has_come ... ok
+test gamelog::tests::a_stack_printed_line_by_line_is_a_stack ... ok
+test gamelog::tests::events_become_lines ... ok
+test gamelog::tests::older_and_plain_logs_are_read_too ... ok
+test games::tests::an_open_profile_is_left_to_its_game_and_the_rest_is_free ... ok
+test games::tests::the_next_window_waits_for_the_menu_of_the_first ... ok
+test guest::tests::a_copy_of_a_build_is_made_for_the_friend ... ok
+test guest::tests::a_profile_is_measured_by_the_world ... ok
+test guest::tests::forge_does_not_take_a_game_with_more_than_the_world_has ... ok
+test guest::tests::the_host_names_the_mods_both_sides_need ... ok
+test guest::tests::the_nearest_profile_is_found_for_a_world ... ok
+test guest_alias_is_local_and_resettable ... ok
+test import::tests::copies_without_accounts_logs_or_game_files ... ok
+test import::tests::curseforge_loader_names ... ok
+test import::tests::finds_prism_curseforge_and_the_shared_folder ... ok
+test install::tests::a_build_keeps_its_folder_when_the_choice_of_files_changes ... ok
+test install::tests::a_file_for_another_version_has_a_game_of_its_own ... ok
+test install::tests::a_file_for_another_version_says_which ... ok
+test install::tests::a_library_of_another_loader_is_not_missed ... ok
+test install::tests::a_library_stays_and_a_damaged_or_chosen_file_gives_way ... ok
+test install::tests::a_mod_for_another_loader_is_known_by_its_jar ... ok
+test install::tests::a_mod_tells_the_ids_it_answers_to ... ok
+test install::tests::a_mod_tells_what_it_lacks ... ok
+test install::tests::a_mod_tells_which_side_needs_it ... ok
+test install::tests::a_pack_names_its_loader_in_several_ways ... ok
+test install::tests::a_phone_gets_the_helper_of_a_mod_once ... ok
+test install::tests::a_phone_starts_without_the_mods_of_a_computer ... ok
+test install::tests::a_reinstall_puts_back_only_what_was_lost ... ok
+test install::tests::an_odd_archive_unpacks_and_a_hostile_one_does_not ... ok
+test install::tests::build_parts_keep_their_release ... ok
+test install::tests::failed_install_removes_only_new_files ... ok
+test install::tests::install_live_pack ... ignored, Uses a real public forum release and a private QA directory
+test install::tests::pack_files_name_their_modrinth_project ... ok
+test install::tests::wrapped_world_with_forge_mods_keeps_its_game_version ... ok
+test keys::tests::a_key_is_kept_from_others_and_forgotten_when_asked ... ok
+test lnk::tests::header_and_link_info_follow_the_format ... ok
+test lnk::tests::the_id_list_goes_before_the_link_info ... ok
+test made_for::tests::a_game_is_told_from_the_number_of_a_mod ... ok
+test made_for::tests::mods_agree_on_their_game_and_loader ... ok
+test made_for::tests::mods_that_do_not_agree_say_nothing ... ok
+test made_for::tests::ranges_of_every_loader_are_read ... ok
+test memory::tests::gives_a_fallen_game_more_and_finds_other_places ... ok
+test memory::tests::gives_large_packs_more_memory_but_leaves_the_system_room ... ok
+test memory::tests::keeps_what_the_player_and_the_repairs_have_chosen ... ok
+test memory::tests::knows_the_phones_own_memory ... ok
+test memory::tests::reads_in_javas_diary_whether_the_game_had_room ... ok
+test memory::tests::takes_the_memory_from_the_disk_only_when_windows_cannot_give_it ... ok
+test memory::tests::this_device_tells_of_its_memory ... ok
+test music::tests::a_cover_comes_once_and_a_huge_one_not_at_all ... ok
+test music::tests::a_game_hears_the_real_players ... ignored, waits for a game
+test music::tests::broken_lines_are_skipped_and_endless_ones_end_it ... ok
+test music::tests::only_the_secret_opens_the_door ... ok
+test music::tests::the_player_leaves_and_the_switch_works ... ok
+test music::tests::titles_are_short_and_plain ... ok
+test music::tests::two_games_do_not_mix ... ok
+test nearby::tests::a_beacon_fits_into_bluetooth ... ok
+test nearby::tests::announces_with_its_own_id ... ok
+test nearby::tests::beacons_reach_every_network ... ok
+test nearby::tests::hears_neighbours_not_itself ... ok
+test nearby::tests::knows_when_a_world_answers ... ok
+test nearby::tests::one_launcher_heard_both_ways_is_one_row ... ok
+test nearby::tests::the_phone_is_believed_only_so_far ... ok
+test net::tests::a_crawling_route_is_left ... ok
+test game::tests::game_download_resumes_and_retries ... ok
+test net::tests::a_vanished_file_is_told_from_a_dropped_connection ... ok
+test net::tests::a_cut_download_goes_on_and_passes_over_bad_sources ... ok
+test net::tests::answers_come_in_gzip_and_broken_ones_are_asked_for_again ... ok
+test net::tests::game_files_have_a_site_relay ... ok
+test game::tests::lists_of_loaders_come_from_the_site_when_their_host_does_not_answer ... ok
+test net::tests::meter_counts_each_byte_once ... ok
+test net::tests::delivery_routes_and_their_order ... ok
+test net::tests::the_former_address_leads_to_the_one_of_today ... ok
+test net::tests::one_file_is_brought_once_for_all_who_want_it ... ok
+test net::tests::verified_cache_works_without_a_request ... ok
+test players::tests::the_player_that_sounds_is_shown ... ok
+test players::tests::the_question_is_understood_by_the_system ... ok
+test profiles::tests::a_build_is_called_something_else ... ok
+test profiles::tests::a_damaged_profile_comes_back_and_hides_no_other ... ok
+test profiles::tests::an_interrupted_move_is_finished_by_the_next_one ... ok
+test profiles::tests::forge_is_not_promised_to_games_older_than_its_installer ... ok
+test profiles::tests::the_newest_release_of_a_loader_goes_first ... ok
+test proxy::tests::a_proxy_is_read_as_a_mac_and_gnome_tell_it ... ok
+test proxy::tests::a_proxy_is_read_as_windows_writes_it ... ok
+test proxy::tests::a_proxy_that_is_gone_does_not_answer ... ok
+test relay::tests::a_game_is_played_through_the_site ... ignored
+test relay::tests::a_game_outlives_a_silent_network ... ignored
+test relay::tests::a_guest_does_not_wait_for_a_dead_connection ... ok
+test relay::tests::a_guest_is_met_after_the_hosts_network_has_died ... ok
+test net::tests::metadata_waits_for_the_site_and_believes_a_refusal ... ok
+test relay::tests::a_piece_says_where_its_bytes_belong ... ok
+test net::tests::the_hash_decides_and_not_the_size_in_a_list ... ok
+test relay::tests::frames_come_whole ... ok
+test relay::tests::only_what_has_not_arrived_is_kept ... ok
+test relay::tests::worlds_travel_through_the_site ... ignored
+test remedy::tests::a_build_goes_back_to_the_mods_it_ran_with ... ok
+test remedy::tests::a_crash_that_names_nobody_is_read_by_its_stack ... ok
+test remedy::tests::a_mod_goes_with_those_that_need_it_and_a_library_stays ... ok
+test remedy::tests::a_mod_the_game_ran_with_is_not_switched_off ... ok
+test remedy::tests::a_player_is_shown_the_mod_a_game_fell_in ... ok
+test remedy::tests::a_rule_of_the_site_fits_its_own_crash_only ... ok
+test remedy::tests::an_old_forge_is_told_which_mods_are_for_a_newer_game ... ok
+test remedy::tests::mods_for_a_newer_java_get_it_once ... ok
+test safepath::tests::allows_plain_relative_paths ... ok
+test safepath::tests::child_rejects_separators ... ok
+test safepath::tests::file_name_is_validated ... ok
+test safepath::tests::foreign_names_become_storable ... ok
+test safepath::tests::paths_read_as_people_write_them ... ok
+test safepath::tests::rejects_absolute_and_drives ... ok
+test safepath::tests::rejects_empty ... ok
+test safepath::tests::rejects_traversal ... ok
+test safepath::tests::rejects_windows_traps ... ok
+test safepath::tests::rel_path_syntax ... ok
+test safepath::tests::stays_inside_when_target_exists ... ok
+test safepath::tests::works_when_base_does_not_exist_yet ... ok
+test speed::tests::switches_come_from_the_window ... ok
+test storage::tests::space_is_counted_by_kind_and_freed_without_touching_profiles ... ok
+test tests::guests_only_read_the_shop ... ok
+test tongue::tests::games_open_in_the_chosen_language ... ok
+test tongue::words::tests::what_the_program_says_is_translated ... ok
+test tuning::tests::mods_switch_off_and_back_without_losing_the_file ... ok
+test tuning::tests::new_options_file_leaves_out_the_menu_blur ... ok
+test tuning::tests::options_keep_the_players_other_lines ... ok
+test tuning::tests::options_refuse_values_the_game_would_reset ... ok
+test tuning::tests::packs_turn_on_in_the_games_list ... ok
+test tuning::tests::shader_choice_keeps_irises_other_settings ... ok
+test tuning::tests::the_graphics_are_one_setting_in_every_version ... ok
+test update::tests::an_image_takes_the_place_of_the_program ... ignored
+test update::tests::only_a_later_package_of_this_system_from_the_site_is_usable ... ok
+test update::tests::the_program_and_its_licences_come_out_of_the_archive ... ok
+test update::tests::versions_compare_by_number ... ok
+test video::tests::a_driver_that_falls_is_left_until_it_is_another_one ... ok
+test visuals::tests::a_pack_of_the_former_name_keeps_its_place ... ok
+test visuals::tests::choice_is_a_plain_query ... ok
+test visuals::tests::pack_goes_last_and_comes_off_again ... ok
+test wanted::tests::a_file_is_known_by_the_words_of_its_page ... ok
+test wanted::tests::a_file_the_player_shows_comes_in_parts ... ok
+test wanted::tests::a_list_its_own_mod_cannot_read ... ok
+test wanted::tests::a_menu_of_the_game_asks_for_files ... ok
+test wanted::tests::a_menu_that_asks_steps_aside ... ok
+test wanted::tests::a_name_downloaded_twice ... ok
+test wanted::tests::reads_what_a_pack_only_names ... ok
+test wanted::tests::takes_what_the_browser_has_saved ... ok
+test wanted::tests::the_browser_saves_to_downloads_at_home_when_nothing_else_is_said ... ok
+test wanted::tests::the_player_goes_on_without_some ... ok
+test relay::tests::a_host_waits_calmly_at_a_site_that_says_nothing ... ok
+test worlds::tests::a_broken_description_harms_nobody ... ok
+test worlds::tests::a_copy_leaves_the_world_and_takes_no_place_of_another ... ok
+test worlds::tests::a_description_is_read_and_renamed ... ok
+test worlds::tests::a_move_to_a_newer_game_keeps_a_way_back ... ok
+test worlds::tests::archives_of_every_shape_are_taken ... ok
+test worlds::tests::names_are_checked ... ok
+test relay::tests::a_player_stays_when_the_network_dies_without_a_word ... ok
+test work::tests::a_process_that_works_is_told_from_one_that_waits ... ok
+
+test result: ok. 257 passed; 0 failed; 8 ignored; 0 measured; 0 filtered out; finished in 17.86s
+
+    Bundling mcLauncher.app (/Users/runner/work/forum-launcher/forum-launcher/launcher/src-tauri/target/universal-apple-darwin/release/bundle/macos/mcLauncher.app)
+        Warn Skipping signing due to --no-sign flag.
+    Finished 1 bundle at:
+        /Users/runner/work/forum-launcher/forum-launcher/launcher/src-tauri/target/universal-apple-darwin/release/bundle/macos/mcLauncher.app (51.58 MiB)
+
+/Users/runner/work/forum-launcher/forum-launcher/out/tmp7w8a7626/volume/mcLauncher.app: replacing existing signature
+hdiutil: create failed - Resource busy
+3.0.1  e0129338614f57790c71ce65c119fc7a1bb60449596b2cc63d22ce7d718bbb16  /Users/runner/work/forum-launcher/forum-launcher/out/mcLauncher-macOS.dmg
+3.0.1  cd1b5a37756fca714ddb19e4368a1f23caf52d4b198b5a0bbc6a0d9e232ee485  /Users/runner/work/forum-launcher/forum-launcher/out/Forum-Launcher-macOS.dmg
+expected   CRC32 $D468AFC3
+/dev/disk6          	GUID_partition_scheme          	
+/dev/disk6s1        	Apple_HFS                      	/Users/runner/work/forum-launcher/forum-launcher/volume
+"disk6" ejected.
+the launcher is open: 2000
+faults
+profiles
+runtime
+/Users/runner/work/_temp/529d0c60-c3a6-4734-9362-b2fc00d8fd4a.sh: line 27:  3075 Terminated: 15          arch -x86_64 "$program"
+expected   CRC32 $0C9461E3
+/dev/disk6          	GUID_partition_scheme          	
+/dev/disk6s1        	Apple_HFS                      	/Users/runner/work/forum-launcher/forum-launcher/volume
+4022
+4488
+"disk6" ejected.
+curl: (7) Failed to connect to 127.0.0.1 port 8899 after 0 ms: Couldn't connect to server
+Downloading mcLauncher 3.0.1…
+######################################################################## 100.0%
+Installing into /Applications…
+Done: mcLauncher 3.0.1 is installed and is being opened.
+4972
+mcLauncher is open now. Close it and run the command again.
+Downloading mcLauncher 3.0.1…
+######################################################################## 100.0%
+Installing into /Applications…
+Done: mcLauncher 3.0.1 is installed and is being opened.
+6176
+3.0.1 1798846106 shown
+Fri Jan  1 23:29:09 UTC 2027
+Retired
+Fri Jan  1 23:30:09 UTC 2027
+mclauncher-2027-01-01-232927.ips
+Retired
+{"step":"launcher","kind":"fell","message":"Лаунчер неожиданно закрылся","detail":"mcLauncher 3.0.1","code":null,"mended":false,"how":"","resource":0,"title":"","game":"","loader":"","loader_version":"","release":"","log":"# macOS has ended the program:\n#  SIGABRT (EXC_CRASH) \n# Problematic frame:\n# C  [HIToolbox+0xc327c]  RunCurrentEventLoopInMode\nTermination: SIGNAL 6 Abort trap: 6\nmacOS 15.8.3\n# C  [libsystem_kernel.dylib+0xc34]  mach_msg2_trap\n# C  [libsystem_kernel.dylib+0x13338]  mach_msg2_internal\n# C  [libsystem_kernel.dylib+0x9764]  mach_msg_overwrite\n# C  [libsystem_kernel.dylib+0xfa8]  mach_msg\n# C  [CoreFoundation+0x7d58c]  __CFRunLoopServiceMachPort\n# C  [CoreFoundation+0x7bea8]  __CFRunLoopRun\n# C  [CoreFoundation+0x7b368]  CFRunLoopRunSpecific\n# C  [HIToolbox+0xc327c]  RunCurrentEventLoopInMode\n# C  [HIToolbox+0xc64e8]  ReceiveNextEventCommon\n# C  [HIToolbox+0x251484]  _BlockUntilNextEventMatchingListInModeWithFilter\n# C  [AppKit+0x3aa34]  _DPSNextEvent\n# C  [AppKit+0x9d95cc]  -[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:]\n# C  [AppKit+0x2dbe4]  -[NSApplication run]\n# C  [mclauncher+0x37fa90]  \n# C  [mclauncher+0x53d590]  \n# C  [mclauncher+0xe8c]  \n# C  [mclauncher+0xea4]  \n# C  [mclauncher+0xed3ae4]  \n# C  [mclauncher+0xf04]  \n# C  [dyld+0x6b98]  start","launcher":"3.0.1","system":"macOS 15.8.3 aarch64 · Apple M1 (Virtual)","memory":7168,"from":"750414852bcdd060","count"
+
+running 1 test
+test update::tests::an_image_takes_the_place_of_the_program ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.96s
+
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 89.53s
+
+launcher/tools/try-game.sh: line 36:  8653 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game new: started
+
+running 1 test
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 49.46s
+
+launcher/tools/try-game.sh: line 36: 11039 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game client: started
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 94.01s
+
+launcher/tools/try-game.sh: line 36: 12149 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game old: started
+
+running 1 test
+test game::tests::launch_real_game has been running for over 60 seconds
+test game::tests::launch_real_game ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 169.05s
+
+launcher/tools/try-game.sh: line 36: 14640 Terminated: 15          ( while sleep 3; do
+    look "$qa/$name.png" && mv -f "$qa/$name.png" "$out/$name.png";
+done )
+game forge: started

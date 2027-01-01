@@ -1,0 +1,12 @@
+source af193f0f5aba82f6d53fa515b78696fd74d9a4df
+ref refs/tags/launcher-build-3.0.1-1
+run https://github.com/kzdnl/forum-launcher/actions/runs/53213484884
+windows success
+android success 135250a9d9c0f273ad3ef1144921d37caadcbce1c05501f04ea134601f797165
+macos-parts success
+macos success
+macos-arm64-15 tools=success,test=success,build=success,open=success,renamed=success,command=success,fall=success,update=success,games=success
+macos-x86_64 tools=success,test=success,build=success,open=success,renamed=success,command=success,fall=success,update=success,games=success
+macos-arm64 tools=success,test=success,build=success,open=success,renamed=success,command=success,fall=success,update=success,games=success
+linux success packages=success,rust=success,cli=success,test=success,build=success,pack=success,games=success
+linux-open success
