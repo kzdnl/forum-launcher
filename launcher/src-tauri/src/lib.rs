@@ -350,12 +350,10 @@ fn game_presence(app: &AppHandle, run: String, place: activity::Place, pack: u64
         }
         let mut token = session(&app).ok().flatten();
         let state = app.state::<AppState>();
-        let mut guest = String::new();
+        // It goes with an account too: whoever has played here as a guest and signs in is no new player.
+        let guest = root(&app).map(|p| guest_alias(&p)).unwrap_or_else(|_| run.clone());
         let mut open = true;
         loop {
-            if token.is_none() && guest.is_empty() {
-                guest = root(&app).map(|p| guest_alias(&p)).unwrap_or_else(|_| run.clone());
-            }
             let (at, server) = place.lock().map(|p| p.told()).unwrap_or_default();
             let pack = if pack > 0 { pack.to_string() } else { String::new() };
             let mut data = vec![
